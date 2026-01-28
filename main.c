@@ -9,50 +9,72 @@
 #include "list.h"
 
 bool is_dominated(const Array* const restrict a, const Array* const restrict b,
-                  const gsize_t skip_value)
+                  const size_t skip_index)
 {
-    if (a->size - 1 > b->size)
+    const size_t size_a = a->size;
+    const size_t size_b = b->size;
+    if (size_a - 1 > size_b)
     {
         return false;
     }
 
     const gsize_t* const restrict list_a = a->numbers;
     const gsize_t* const restrict list_b = b->numbers;
-    const size_t size_a = a->size;
-    const size_t size_b = b->size;
 
-    size_t ia = 0, ib = 0;
-    while (ia < size_a && ib < size_b)
+    size_t ib = 0;
+    for (size_t ia = 0; ia < skip_index;)
     {
-        const gsize_t value_a = list_a[ia];
-        if (__builtin_expect(value_a == skip_value, false))
-        {
-            ++ia;
-            continue;
-        }
-
-        const gsize_t value_b = list_b[ib];
-        if (value_a == value_b)
-        {
-            ++ia;
-            ++ib;
-        }
-        else if (value_a > value_b)
-        {
-            ++ib;
-        }
-        else
+        if (ib >= size_b)
         {
             return false;
         }
+
+        const gsize_t value_a = list_a[ia];
+        const gsize_t value_b = list_b[ib];
+
+        if (value_a < value_b)
+        {
+            return false; // 'a' has an element not in 'b'
+        }
+        else if (value_a == value_b)
+        {
+            ia++;
+            ib++;
+        }
+        else
+        {
+            ib++;
+        }
     }
 
-    if (__builtin_expect(ia < size_a && list_a[ia] == skip_value, false))
+    // PART 2: Process elements AFTER the skip index
+    // Reuse 'ib' from where we left off
+    for (size_t ia = skip_index + 1; ia < size_a;)
     {
-        ++ia;
+        if (ib >= size_b)
+        {
+            return false;
+        }
+
+        const gsize_t value_a = list_a[ia];
+        const gsize_t value_b = list_b[ib];
+
+        if (value_a < value_b)
+        {
+            return false;
+        }
+        else if (value_a == value_b)
+        {
+            ia++;
+            ib++;
+        }
+        else
+        {
+            ib++;
+        }
     }
 
-    return ia == size_a;
+    return true;
 }
 
 bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
@@ -75,7 +97,7 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
     {
         const size_t neighbor_index = neighbors[j];
         const Array* const restrict neighbor = nodes + neighbor_index;
-        if (is_dominated(node, neighbor, neighbor_index))
+        if (is_dominated(node, neighbor, j))
         {
             is_deleted = true;
             break;
@@ -87,6 +109,10 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
     {
         return false;
     }
+
+#ifdef DEBUG
+    printf("\tEliminated node %lu\n", i);
+#endif
 
     // Now delete this node.
     for (size_t j = 0; j < neighbor_count; ++j)
@@ -129,6 +155,10 @@ bool can_simplify(Arena* const restrict arena, const Graph graph)
     while (revisit_queue.size > 0)
     {
         const size_t i = List_pop(&revisit_queue);
+        if (!BitMap_get(&revisit_map, i))
+        {
+            continue; // This node was deleted already.
+        }
 #ifdef DEBUG
         printf("Revisiting node %lu\n", i);
 #endif
