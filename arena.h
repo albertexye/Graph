@@ -6,8 +6,10 @@
  * @brief Byte alignment of allocated memory.
  * This helps improve performance when fetching integers from memory.
  * Must be a power of 2.
+ *
+ * In this case, a 32-byte alignment allows potential AVX2 optimizations.
  */
-constexpr size_t ARENA_ALIGNMENT = 8;
+constexpr size_t ARENA_ALIGNMENT = 32;
 
 /**
  * @class Arena
@@ -46,7 +48,7 @@ typedef struct Arena
  * Will crash in debug build when the system fails to allocate memory. Hope for
  * the best in release build.
  *
- * @param size The size of the allocator.
+ * @param size The size of the allocator. Must be a multiple of ARENA_ALIGNMENT.
  * @return The created arena allocator.
  */
 Arena Arena_new(size_t size);

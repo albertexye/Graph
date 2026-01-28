@@ -2,13 +2,15 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "arena.h"
 
 Arena Arena_new(const size_t size)
 {
-    void* const memory = calloc(size, 1);
+    void* const memory = aligned_alloc(ARENA_ALIGNMENT, size);
     assert(memory != nullptr && "Failed to allocate Arena");
+    memset(memory, 0, size);
     return (Arena){.memory = memory,
                    .position = memory,
 #ifdef DEBUG

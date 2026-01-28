@@ -1,3 +1,29 @@
+## Algorithm
+
+1. The program receives a graph represented by nodes with neighbors. The neighbor lists must be sorted.
+
+2. For each node, find a neighbor that contains all of the node's neighbors, excluding the neighbor itself.
+
+3. If there is such a neighbor, then that neighbor dominates the current node. So, the current node is removed. Its neighbors are marked "need revisit."
+
+4. After iterating over all nodes, process the revisit queue the same way till there's no node in the revisit queue.
+
+5. Check if there's only 1 node left in the end.
+
+## Optimizations
+
+### Arena Allocator
+
+The program uses an arena allocator. The allocator allocates a large chunk of memory at the beginning of the program and allocates that memory to data structures. The memory is released at the end of the program. This significantly improves memory allocation speed because allocations and deallocations are almost zero-cost.
+
+### Bitmaps
+
+The program uses a bitmap to track which nodes are marked "need revisit." This causes a small CPU overhead but saves memory. More crucially, a smaller memory footprint means less cache misses, which can improve the performance overall.
+
+### List Pre-Allocation
+
+The revisit queue is implemented with a list that can dynamically grow. To reduce the number of reallocations and memory copies, the list starts with a larger capacity.
+
 ## Compile & Run
 
 ### Compile

@@ -32,10 +32,6 @@ Array Array_new(Arena* arena, size_t size);
  * @param array The array to remove from.
  * @param index The index of the element.
  *
- * The element is removed in a very fast way.
- * The last element is copied to the index location,
- * and the array size is decreased by one.
- *
  * Panics in debug build if index is out of range.
  */
 void Array_removeByIndex(Array* array, size_t index);

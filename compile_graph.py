@@ -6,7 +6,7 @@ def main():
         lines = file.readlines()
     nodes: list[tuple[int, ...]] = []
     for line in lines:
-        nodes.append(tuple(map(int, line.split(","))))
+        nodes.append(tuple(sorted(map(int, line.split(",")))))
     with open(output_file, "wb") as file:
         file.write(len(nodes).to_bytes(INT_SIZE, "little"))
         for node in nodes:

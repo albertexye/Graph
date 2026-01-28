@@ -1,5 +1,6 @@
 #include <__stddef_unreachable.h>
 #include <assert.h>
+#include <string.h>
 
 #include "array.h"
 
@@ -14,7 +15,8 @@ void Array_removeByIndex(Array* const array, const size_t index)
     assert(array->size > 0 && "Removing from an empty array");
     assert(index < array->size && "Index out of range");
     --array->size;
-    array->numbers[index] = array->numbers[array->size];
+    memmove(array->numbers + index, array->numbers + index + 1,
+            sizeof(array->numbers[0]) * (array->size - index));
 }
 
 void Array_removeByValue(Array* const array, const gsize_t value)
