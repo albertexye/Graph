@@ -130,8 +130,6 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
         }
     }
 
-    // The last step of the deletion process.
-    node->size = 0;
     return true;
 }
 
