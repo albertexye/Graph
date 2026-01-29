@@ -1,13 +1,19 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "arena.h"
+#include "config.h"
 #include "list.h"
 
 List List_new(Arena* const arena, const size_t cap)
 {
-    assert(cap > 0 && "List cap can't be 0");
+    if (cap == 0)
+    {
+        perror("List cap cannot be 0");
+        exit(1);
+    }
     return (List){.numbers = Arena_alloc(arena, sizeof(gsize_t) * cap),
                   .size = 0,
                   .cap = cap};
@@ -30,7 +36,14 @@ assign:
 
 gsize_t List_pop(List* const list)
 {
-    assert(list->size > 0 && "Poping from an empty list");
+    if (LIST_BOUNDS_CHECKING)
+    {
+        if (list->size == 0)
+        {
+            perror("Popping from an empty list");
+            exit(1);
+        }
+    }
     return list->numbers[--list->size];
 }
 

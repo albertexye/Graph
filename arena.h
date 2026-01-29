@@ -2,14 +2,7 @@
 
 #include <stddef.h>
 
-/**
- * @brief Byte alignment of allocated memory.
- * This helps improve performance when fetching integers from memory.
- * Must be a power of 2.
- *
- * In this case, a 32-byte alignment allows potential AVX2 optimizations.
- */
-constexpr size_t ARENA_ALIGNMENT = 32;
+#include "config.h"
 
 /**
  * @class Arena
@@ -29,7 +22,7 @@ typedef struct Arena
      * @brief The next unaligned allocation position.
      */
     void* position;
-#ifdef DEBUG
+#if ARENA_BOUNDS_CHECKING
     /**
      * @brief The size of the memory.
      * It's not useful unless we need to check if we are allocating more than

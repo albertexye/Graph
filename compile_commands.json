@@ -15,5 +15,90 @@
     "directory": "/home/alex/Graph",
     "file": "/home/alex/Graph/arena.c",
     "output": "/home/alex/Graph/build/debug/arena.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang-20",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-c",
+      "-o",
+      "build/debug/array.o",
+      "array.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/array.c",
+    "output": "/home/alex/Graph/build/debug/array.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang-20",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-c",
+      "-o",
+      "build/debug/bitmap.o",
+      "bitmap.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/bitmap.c",
+    "output": "/home/alex/Graph/build/debug/bitmap.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang-20",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-c",
+      "-o",
+      "build/debug/graph.o",
+      "graph.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/graph.c",
+    "output": "/home/alex/Graph/build/debug/graph.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang-20",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-c",
+      "-o",
+      "build/debug/list.o",
+      "list.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/list.c",
+    "output": "/home/alex/Graph/build/debug/list.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang-20",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-c",
+      "-o",
+      "build/debug/main.o",
+      "main.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/main.c",
+    "output": "/home/alex/Graph/build/debug/main.o"
   }
 ]

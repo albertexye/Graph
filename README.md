@@ -26,6 +26,8 @@ The revisit queue is implemented with a list that can dynamically grow. To reduc
 
 ## Compile & Run
 
+`clang-20` is needed with `make` to compile and run the project.
+
 ### Compile
 
 Debug build:

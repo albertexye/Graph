@@ -13,7 +13,7 @@ Arena Arena_new(const size_t size)
     memset(memory, 0, size);
     return (Arena){.memory = memory,
                    .position = memory,
-#ifdef DEBUG
+#if ARENA_BOUNDS_CHECKING
                    .size = size
 #endif
     };
@@ -24,7 +24,7 @@ void Arena_free(Arena* const arena)
     free(arena->memory);
     arena->memory = nullptr;
     arena->position = nullptr;
-#ifdef DEBUG
+#if ARENA_BOUNDS_CHECKING
     arena->size = 0;
 #endif
 }
@@ -38,9 +38,13 @@ void* Arena_alloc(Arena* const arena, const size_t size)
         (current_ptr + (ARENA_ALIGNMENT - 1)) & ~(ARENA_ALIGNMENT - 1);
     void* const new_position = (void*)aligned_ptr + size;
 
-#ifdef DEBUG
+#if ARENA_BOUNDS_CHECKING
     const size_t offset = (size_t)(new_position - arena->memory);
-    assert(offset <= arena->size && "Arena out of memory");
+    if (offset > arena->size)
+    {
+        perror("Arena out of memory");
+        exit(1);
+    }
 #endif
 
     arena->position = new_position;

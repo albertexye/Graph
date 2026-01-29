@@ -1,8 +1,10 @@
 #pragma once
 
-#include "arena.h"
 #include <stddef.h>
 #include <stdint.h>
+
+#include "arena.h"
+#include "config.h"
 
 /**
  * @class BitMap
@@ -11,7 +13,7 @@
 typedef struct BitMap
 {
     uint8_t* data;
-#ifdef DEBUG
+#if BITMAP_BOUNDS_CHECKING
     /**
      * @brief The number of boolean values the bitmap can store.
      */

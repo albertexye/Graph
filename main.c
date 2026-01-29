@@ -176,7 +176,7 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    Arena arena = Arena_new(1024 * 1024);
+    Arena arena = Arena_new(ARENA_SIZE);
     const Graph graph = Graph_load(&arena, argv[1]);
     if (graph.nodes == nullptr)
     {
