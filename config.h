@@ -25,35 +25,37 @@ constexpr size_t ARENA_SIZE = 1 * 1024 * 1024;
  *
  * Performance impact: low
  */
-#define ARENA_BOUNDS_CHECKING 1
+#define ARENA_BOUNDS_CHECKING false
 
 /**
  * @brief Whether arrays check bounds.
  *
  * Performance impact: medium
  */
-constexpr bool ARRAY_BOUNDS_CHECKING = false;
+#define ARRAY_BOUNDS_CHECKING false
 
 /**
  * @brief Whether bitmaps check bounds.
  *
  * Performance impact: high
  */
-#define BITMAP_BOUNDS_CHECKING 0
+#define BITMAP_BOUNDS_CHECKING false
 
 /**
  * @brief Whether lists check bounds.
  *
  * Performance impact: medium
  */
-constexpr bool LIST_BOUNDS_CHECKING = false;
+#define LIST_BOUNDS_CHECKING false
 
 /**
  * @brief Whether binary search is used in neighbor removal.
  */
-constexpr bool ENABLE_BINARY_SEARCH = false;
+#define ENABLE_BINARY_SEARCH false
 
 /// gsize_t is the integer type of the graph.
 /// So it must be able to hold the number of nodes.
 /// The smaller the size is, the better the performance.
 typedef uint32_t gsize_t;
+
+#define GSIZE_MAX UINT32_MAX

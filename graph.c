@@ -9,13 +9,13 @@ Graph Graph_load(Arena* const arena, const char* const file_path)
     FILE* const file = fopen(file_path, "rb");
     if (file == nullptr)
     {
-        perror("Failed to open file\n");
+        perror("Failed to open file");
         goto error;
     }
     gsize_t node_count;
     if (fread(&node_count, sizeof(node_count), 1, file) != 1)
     {
-        perror("Failed to read node count\n");
+        perror("Failed to read node count");
         goto error;
     }
     Array* const nodes = Arena_alloc(arena, sizeof(Array) * node_count);
@@ -25,7 +25,7 @@ Graph Graph_load(Arena* const arena, const char* const file_path)
         if (fread(&neighbor_count, sizeof(neighbor_count), 1, file) != 1 ||
             neighbor_count >= node_count)
         {
-            perror("Failed to read neighbor count\n");
+            perror("Failed to read neighbor count");
             goto error;
         }
         Array node = Array_new(arena, neighbor_count);
@@ -36,7 +36,7 @@ Graph Graph_load(Arena* const arena, const char* const file_path)
             if (fread(&neighbor_index, sizeof(neighbor_index), 1, file) != 1 ||
                 neighbor_index >= node_count)
             {
-                perror("Failed to read neighbor index\n");
+                perror("Failed to read neighbor index");
                 goto error;
             }
             node.numbers[j] = neighbor_index;
@@ -54,13 +54,13 @@ bool Graph_save(const Graph* const graph, const char* const file_path)
     FILE* const file = fopen(file_path, "wb");
     if (file == nullptr)
     {
-        perror("Failed to open save file\n");
+        perror("Failed to open save file");
         goto error;
     }
     const gsize_t node_count = graph->size;
     if (fwrite(&node_count, sizeof(node_count), 1, file) != 1)
     {
-        perror("Failed to write node count\n");
+        perror("Failed to write node count");
         goto error;
     }
     for (size_t i = 0; i < graph->size; ++i)
@@ -69,7 +69,7 @@ bool Graph_save(const Graph* const graph, const char* const file_path)
         const gsize_t neighbor_count = node.size;
         if (fwrite(&neighbor_count, sizeof(neighbor_count), 1, file) != 1)
         {
-            perror("Failed to write neighbor count\n");
+            perror("Failed to write neighbor count");
             goto error;
         }
         for (size_t j = 0; j < node.size; ++j)
@@ -77,7 +77,7 @@ bool Graph_save(const Graph* const graph, const char* const file_path)
             const gsize_t neighbor_index = node.numbers[j];
             if (fwrite(&neighbor_index, sizeof(neighbor_index), 1, file) != 1)
             {
-                perror("Failed to write neighbor index\n");
+                perror("Failed to write neighbor index");
                 goto error;
             }
         }

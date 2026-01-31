@@ -36,14 +36,13 @@ assign:
 
 gsize_t List_pop(List* const list)
 {
-    if (LIST_BOUNDS_CHECKING)
+#if LIST_BOUNDS_CHECKING
+    if (list->size == 0)
     {
-        if (list->size == 0)
-        {
-            perror("Popping from an empty list");
-            exit(1);
-        }
+        perror("Popping from an empty list");
+        exit(1);
     }
+#endif
     return list->numbers[--list->size];
 }
 

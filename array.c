@@ -1,3 +1,4 @@
+#include <__stddef_unreachable.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,14 +15,13 @@ Array Array_new(Arena* const arena, const size_t size)
 
 void Array_removeByIndex(Array* const array, const size_t index)
 {
-    if (ARRAY_BOUNDS_CHECKING)
+#if ARRAY_BOUNDS_CHECKING
+    if (index >= array->size)
     {
-        if (index >= array->size)
-        {
-            perror("Array index out of range");
-            exit(1);
-        }
+        perror("Array index out of range");
+        exit(1);
     }
+#endif
     --array->size;
     memmove(array->numbers + index, array->numbers + index + 1,
             sizeof(array->numbers[0]) * (array->size - index));
@@ -29,43 +29,42 @@ void Array_removeByIndex(Array* const array, const size_t index)
 
 void Array_removeByValue(Array* const array, const gsize_t value)
 {
-    if (!ENABLE_BINARY_SEARCH)
+#if ENABLE_BINARY_SEARCH
+    size_t low = 0, high = array->size - 1;
+    while (low <= high)
     {
-        for (size_t i = 0; i < array->size; ++i)
+        const size_t mid = low + (high - low) / 2;
+        if (array->numbers[mid] == value)
         {
-            if (array->numbers[i] != value)
-            {
-                continue;
-            }
-            Array_removeByIndex(array, i);
+            Array_removeByIndex(array, mid);
             return;
         }
-    }
-    else
-    {
-        size_t low = 0, high = array->size - 1;
-        while (low <= high)
-        {
-            const size_t mid = low + (high - low) / 2;
-            if (array->numbers[mid] == value)
-            {
-                Array_removeByIndex(array, mid);
-                return;
-            }
 
-            if (array->numbers[mid] < value)
-            {
-                low = mid + 1;
-            }
-            else
-            {
-                high = mid - 1;
-            }
+        if (array->numbers[mid] < value)
+        {
+            low = mid + 1;
+        }
+        else
+        {
+            high = mid - 1;
         }
     }
-    if (ARRAY_BOUNDS_CHECKING)
+#else
+    for (size_t i = 0; i < array->size; ++i)
     {
-        perror("Array removing non-existent element");
-        exit(1);
+        if (array->numbers[i] != value)
+        {
+            continue;
+        }
+        Array_removeByIndex(array, i);
+        return;
     }
+#endif
+
+#if ARRAY_BOUNDS_CHECKING
+    perror("Array removing non-existent element");
+    exit(1);
+#else
+    unreachable();
+#endif
 }
