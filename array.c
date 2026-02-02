@@ -62,7 +62,8 @@ void Array_removeByValue(Array* const array, const gsize_t value)
 #endif
 
 #if ARRAY_BOUNDS_CHECKING
-    perror("Array removing non-existent element");
+    fprintf(stderr, "Array removing non-existent element: %" GSIZE_PRINT "\n",
+            value);
     exit(1);
 #else
     unreachable();

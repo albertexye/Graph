@@ -3,6 +3,7 @@
 
 #include "arena.h"
 #include "array.h"
+#include "bench.h"
 #include "bitmap.h"
 #include "config.h"
 #include "graph.h"
@@ -183,9 +184,11 @@ int main(int argc, char* argv[])
         return 1;
     }
     printf("Graph opened\n");
-    const bool result = can_simplify(&arena, graph);
+    bool result;
+    BENCH(time_ns, result, can_simplify, &arena, graph);
     Arena_free(&arena); // This is optional, but it doesn't really impact the
                         // performance.
-    printf("The graph can be simplified to 1 node: %d\n", result);
+    printf("The graph can be simplified to 1 node: %d\nTime spent: %lu ns\n",
+           result, time_ns);
     return 0;
 }

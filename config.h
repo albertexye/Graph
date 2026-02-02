@@ -1,5 +1,6 @@
 #pragma once
 
+#include <inttypes.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,7 +26,7 @@ constexpr size_t ARENA_SIZE = 1 * 1024 * 1024;
  *
  * Performance impact: low
  */
-#define ARENA_BOUNDS_CHECKING false
+#define ARENA_BOUNDS_CHECKING true
 
 /**
  * @brief Whether arrays check bounds.
@@ -59,3 +60,5 @@ constexpr size_t ARENA_SIZE = 1 * 1024 * 1024;
 typedef uint32_t gsize_t;
 
 #define GSIZE_MAX UINT32_MAX
+
+#define GSIZE_PRINT PRIu32
