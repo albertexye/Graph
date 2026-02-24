@@ -9,8 +9,8 @@
  */
 typedef struct Graph
 {
-    Array* nodes;
-    size_t size;
+    Array* vertices;
+    size_t vertex_count;
 } Graph;
 
 /**

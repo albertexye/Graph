@@ -9,6 +9,14 @@
 #include "graph.h"
 #include "list.h"
 
+/**
+ * @brief Checks if a is dominated by b.
+ *
+ * @param a Vertex a.
+ * @param b Vertex b.
+ * @param skip_index The index of b in a's neighbor list.
+ * @return true if a is dominated by b, false otherwise.
+ */
 bool is_dominated(const Array* const restrict a, const Array* const restrict b,
                   const size_t skip_index)
 {
@@ -78,18 +86,21 @@ bool is_dominated(const Array* const restrict a, const Array* const restrict b,
     return true;
 }
 
-bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
-                     const size_t i, BitMap* const restrict revisit_map,
-                     List* const restrict revisit_queue)
+bool try_remove_vertex(Arena* const restrict arena, Array* const restrict nodes,
+                       const size_t i, BitMap* const restrict revisit_map,
+                       List* const restrict revisit_queue)
 {
-    // Make the node data local to that the compiler knows
+    // Make the vertex data local so that the compiler knows
     // for sure that they don't change.
-    Array* const restrict node = nodes + i;
-    const size_t neighbor_count = node->size;
+    // `restrict` here doesn't do anything, it's a hint for the compiler
+    // that the pointer is the only pointer that points to the memory
+    // location.
+    Array* const restrict vertex = nodes + i;
+    const size_t neighbor_count = vertex->size;
     const gsize_t* const restrict neighbors =
-        __builtin_assume_aligned(node->numbers, 32);
+        __builtin_assume_aligned(vertex->numbers, 32);
 
-    // Remove this node from the revisit_map.
+    // Remove this vertex from the revisit_map.
     BitMap_unset(revisit_map, i);
 
     // Scan neighbors.
@@ -98,14 +109,14 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
     {
         const size_t neighbor_index = neighbors[j];
         const Array* const restrict neighbor = nodes + neighbor_index;
-        if (is_dominated(node, neighbor, j))
+        if (is_dominated(vertex, neighbor, j))
         {
             is_deleted = true;
             break;
         }
     }
 
-    // More likely than not, a node cannot be deleted.
+    // More likely than not, a vertex cannot be deleted.
     if (!__builtin_expect(is_deleted, false))
     {
         return false;
@@ -115,10 +126,10 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
     printf("\tEliminated node %lu\n", i);
 #endif
 
-    // Now delete this node.
+    // Now delete this vertex.
     for (size_t j = 0; j < neighbor_count; ++j)
     {
-        // Remove this node from all neighbors,
+        // Remove this vertex from all neighbors,
         // then push them to the revisit_queue if they
         // are not already there.
         const size_t neighbor_index = neighbors[j];
@@ -134,20 +145,20 @@ bool try_delete_node(Arena* const restrict arena, Array* const restrict nodes,
     return true;
 }
 
-bool can_simplify(Arena* const restrict arena, const Graph graph)
+bool is_copwin(Arena* const restrict arena, const Graph graph)
 {
-    BitMap revisit_map = BitMap_new(arena, graph.size);
+    BitMap revisit_map = BitMap_new(arena, graph.vertex_count);
     List revisit_queue = List_new(arena, 64);
     size_t delete_count = 0;
 
     // First scan.
-    for (size_t i = 0; i < graph.size; ++i)
+    for (size_t i = 0; i < graph.vertex_count; ++i)
     {
 #ifdef DEBUG
         printf("Processing node %lu\n", i);
 #endif
-        delete_count += try_delete_node(arena, graph.nodes, i, &revisit_map,
-                                        &revisit_queue);
+        delete_count += try_remove_vertex(arena, graph.vertices, i,
+                                          &revisit_map, &revisit_queue);
     }
 
     // Process the revisit queue.
@@ -156,17 +167,17 @@ bool can_simplify(Arena* const restrict arena, const Graph graph)
         const size_t i = List_pop(&revisit_queue);
         if (!BitMap_get(&revisit_map, i))
         {
-            continue; // This node was deleted already.
+            continue; // This vertex was deleted already.
         }
 #ifdef DEBUG
         printf("Revisiting node %lu\n", i);
 #endif
-        delete_count += try_delete_node(arena, graph.nodes, i, &revisit_map,
-                                        &revisit_queue);
+        delete_count += try_remove_vertex(arena, graph.vertices, i,
+                                          &revisit_map, &revisit_queue);
     }
 
-    // If there's one node left, we simplified successfully.
-    return delete_count == graph.size - 1;
+    // If there's one vertex left, the graph is cop-win.
+    return delete_count == graph.vertex_count - 1;
 }
 
 int main(int argc, char* argv[])
@@ -179,16 +190,15 @@ int main(int argc, char* argv[])
 
     Arena arena = Arena_new(ARENA_SIZE);
     const Graph graph = Graph_load(&arena, argv[1]);
-    if (graph.nodes == nullptr)
+    if (graph.vertices == nullptr)
     {
         return 1;
     }
     printf("Graph opened\n");
     bool result;
-    BENCH(time_ns, result, can_simplify, &arena, graph);
+    BENCH(time_ns, result, is_copwin, &arena, graph);
     Arena_free(&arena); // This is optional, but it doesn't really impact the
                         // performance.
-    printf("The graph can be simplified to 1 node: %d\nTime spent: %lu ns\n",
-           result, time_ns);
+    printf("The graph is cop-win: %d\nTime spent: %lu ns\n", result, time_ns);
     return 0;
 }

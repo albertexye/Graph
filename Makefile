@@ -1,6 +1,6 @@
 EXE_NAME = main
 
-CC = clang-20
+CC = clang
 CFLAGS = -Wall -Wextra -std=c23
 
 BUILD_ROOT = build

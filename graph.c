@@ -12,41 +12,41 @@ Graph Graph_load(Arena* const arena, const char* const file_path)
         perror("Failed to open file");
         goto error;
     }
-    gsize_t node_count;
-    if (fread(&node_count, sizeof(node_count), 1, file) != 1)
+    gsize_t vertex_count;
+    if (fread(&vertex_count, sizeof(vertex_count), 1, file) != 1)
     {
-        perror("Failed to read node count");
+        perror("Failed to read vertex count");
         goto error;
     }
-    Array* const nodes = Arena_alloc(arena, sizeof(Array) * node_count);
-    for (size_t i = 0; i < node_count; ++i)
+    Array* const vertices = Arena_alloc(arena, sizeof(Array) * vertex_count);
+    for (size_t i = 0; i < vertex_count; ++i)
     {
         gsize_t neighbor_count;
         if (fread(&neighbor_count, sizeof(neighbor_count), 1, file) != 1 ||
-            neighbor_count >= node_count)
+            neighbor_count >= vertex_count)
         {
             perror("Failed to read neighbor count");
             goto error;
         }
-        Array node = Array_new(arena, neighbor_count);
-        nodes[i] = node;
+        Array vertex = Array_new(arena, neighbor_count);
+        vertices[i] = vertex;
         for (size_t j = 0; j < neighbor_count; ++j)
         {
             gsize_t neighbor_index;
             if (fread(&neighbor_index, sizeof(neighbor_index), 1, file) != 1 ||
-                neighbor_index >= node_count)
+                neighbor_index >= vertex_count)
             {
                 perror("Failed to read neighbor index");
                 goto error;
             }
-            node.numbers[j] = neighbor_index;
+            vertex.numbers[j] = neighbor_index;
         }
     }
     fclose(file);
-    return (Graph){.nodes = nodes, .size = node_count};
+    return (Graph){.vertices = vertices, .vertex_count = vertex_count};
 error:
     fclose(file);
-    return (Graph){.nodes = nullptr, .size = 0};
+    return (Graph){.vertices = nullptr, .vertex_count = 0};
 }
 
 bool Graph_save(const Graph* const graph, const char* const file_path)
@@ -57,24 +57,24 @@ bool Graph_save(const Graph* const graph, const char* const file_path)
         perror("Failed to open save file");
         goto error;
     }
-    const gsize_t node_count = graph->size;
-    if (fwrite(&node_count, sizeof(node_count), 1, file) != 1)
+    const gsize_t vertex_count = graph->vertex_count;
+    if (fwrite(&vertex_count, sizeof(vertex_count), 1, file) != 1)
     {
-        perror("Failed to write node count");
+        perror("Failed to write vertex count");
         goto error;
     }
-    for (size_t i = 0; i < graph->size; ++i)
+    for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        const Array node = graph->nodes[i];
-        const gsize_t neighbor_count = node.size;
+        const Array vertex = graph->vertices[i];
+        const gsize_t neighbor_count = vertex.size;
         if (fwrite(&neighbor_count, sizeof(neighbor_count), 1, file) != 1)
         {
             perror("Failed to write neighbor count");
             goto error;
         }
-        for (size_t j = 0; j < node.size; ++j)
+        for (size_t j = 0; j < vertex.size; ++j)
         {
-            const gsize_t neighbor_index = node.numbers[j];
+            const gsize_t neighbor_index = vertex.numbers[j];
             if (fwrite(&neighbor_index, sizeof(neighbor_index), 1, file) != 1)
             {
                 perror("Failed to write neighbor index");

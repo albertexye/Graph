@@ -55,7 +55,7 @@ constexpr size_t ARENA_SIZE = 1 * 1024 * 1024;
 #define ENABLE_BINARY_SEARCH false
 
 /// gsize_t is the integer type of the graph.
-/// So it must be able to hold the number of nodes.
+/// So it must be able to hold the number of vertices.
 /// The smaller the size is, the better the performance.
 typedef uint32_t gsize_t;
 
