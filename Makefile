@@ -5,8 +5,9 @@ CFLAGS = -Wall -Wextra -std=c23
 
 BUILD_ROOT = build
 
-SRCS = $(wildcard *.c)
-INCS = $(wildcard *.h)
+SRCS = $(wildcard ./src/*.c)
+INCS = $(wildcard ./include/*.h)
+INCLUDE_PATH = ./include
 
 CONFIG ?= release
 
@@ -33,12 +34,12 @@ release:
 	$(MAKE) CONFIG=release
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS)
+	$(CC) $(CFLAGS) -I$(INCLUDE_PATH) -o $(TARGET) $(OBJS)
 	@echo "Build complete: $(TARGET)"
 
 $(OUT_DIR)/%.o: %.c $(INCS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -I$(INCLUDE_PATH) -c $< -o $@
 
 clean:
 	rm -rf $(BUILD_ROOT)
