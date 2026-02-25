@@ -28,40 +28,22 @@ The revisit queue is implemented with a list that can dynamically grow. To reduc
 
 `clang` is needed with `make` to compile and run the project. The C compiler must support the C23 standard.
 
-### Compile
+### Run
 
 Debug build:
 
 ```sh
-make debug
+./run.sh debug [args]
 ```
 
 Release build
 
 ```sh
-make release
-```
-
-Or just:
-
-```sh
-make
+./run.sh release [args]
 ```
 
 The build directory is `./build/`.
-When debug and release executables are built, `./build/debug/` and `./build/release/` should be created.
-
-### Run
-
-After the executable is made, you can run `./build/debug/main` or `./build/release/main`.
-
-Syntax:
-
-```sh
-main [graph_file]
-```
-
-`graph_file` should be a binary file produced by the Python script. For details see the following sections.
+When debug and release executables are built, `./build/debug/` and `./build/release/` will be created.
 
 ### Graph Generation
 
