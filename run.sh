@@ -5,12 +5,12 @@ if [[ "$1" == "debug" ]]; then
     echo "--- Compiling Project ---"
     make debug
     echo "--- Running Project ---"
-    ./build/debug/main "${@:3}"
+    ./build/debug/main "${@:2}"
 elif [[ "$1" == "release" ]]; then
     echo "--- Compiling Project ---"
     make release
     echo "--- Running Project ---"
-    ./build/release/main "${@:3}"
+    ./build/release/main "${@:2}"
 elif [[ "$1" == "clean" ]]; then
     make clean
     echo "--- Build Cleared ---"

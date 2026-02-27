@@ -1,204 +1,86 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "arena.h"
-#include "array.h"
 #include "bench.h"
-#include "bitmap.h"
-#include "config.h"
 #include "graph.h"
-#include "list.h"
+#include "main.h"
 
-/**
- * @brief Checks if a is dominated by b.
- *
- * @param a Vertex a.
- * @param b Vertex b.
- * @param skip_index The index of b in a's neighbor list.
- * @return true if a is dominated by b, false otherwise.
- */
-bool is_dominated(const Array* const restrict a, const Array* const restrict b,
-                  const size_t skip_index)
+static int compile(Arena* const arena, const int argc, const char* const* argv)
 {
-    const size_t size_a = a->size;
-    const size_t size_b = b->size;
-    if (size_a - 1 > size_b)
+    if (argc != 4)
     {
-        return false;
+        fprintf(
+            stderr,
+            "Incorrect number of arguments.\ncompile [src_path] [dst_path]\n");
+        return EXIT_FAILURE;
     }
-
-    const gsize_t* const restrict list_a = a->numbers;
-    const gsize_t* const restrict list_b = b->numbers;
-
-    size_t ib = 0;
-    for (size_t ia = 0; ia < skip_index;)
+    const auto compile_status = Graph_compile(arena, argv[3], argv[2]);
+    if (!compile_status.success)
     {
-        if (ib >= size_b)
-        {
-            return false;
-        }
-
-        const gsize_t value_a = list_a[ia];
-        const gsize_t value_b = list_b[ib];
-
-        if (value_a < value_b)
-        {
-            return false; // 'a' has an element not in 'b'
-        }
-        else if (value_a == value_b)
-        {
-            ia++;
-            ib++;
-        }
-        else
-        {
-            ib++;
-        }
+        STATUS_PRINT(compile_status);
+        return EXIT_FAILURE;
     }
-
-    // PART 2: Process elements AFTER the skip index
-    // Reuse 'ib' from where we left off
-    for (size_t ia = skip_index + 1; ia < size_a;)
-    {
-        if (ib >= size_b)
-        {
-            return false;
-        }
-
-        const gsize_t value_a = list_a[ia];
-        const gsize_t value_b = list_b[ib];
-
-        if (value_a < value_b)
-        {
-            return false;
-        }
-        else if (value_a == value_b)
-        {
-            ia++;
-            ib++;
-        }
-        else
-        {
-            ib++;
-        }
-    }
-
-    return true;
+    printf("Successfully compiled graph.\n");
+    return EXIT_SUCCESS;
 }
 
-bool try_remove_vertex(Arena* const restrict arena, Array* const restrict nodes,
-                       const size_t i, BitMap* const restrict revisit_map,
-                       List* const restrict revisit_queue)
+static int copwin(Arena* const arena, const int argc, const char* const* argv)
 {
-    // Make the vertex data local so that the compiler knows
-    // for sure that they don't change.
-    // `restrict` here doesn't do anything, it's a hint for the compiler
-    // that the pointer is the only pointer that points to the memory
-    // location.
-    Array* const restrict vertex = nodes + i;
-    const size_t neighbor_count = vertex->size;
-    const gsize_t* const restrict neighbors =
-        __builtin_assume_aligned(vertex->numbers, 32);
-
-    // Remove this vertex from the revisit_map.
-    BitMap_unset(revisit_map, i);
-
-    // Scan neighbors.
-    bool is_deleted = false;
-    for (size_t j = 0; j < neighbor_count; ++j)
+    if (argc != 3)
     {
-        const size_t neighbor_index = neighbors[j];
-        const Array* const restrict neighbor = nodes + neighbor_index;
-        if (is_dominated(vertex, neighbor, j))
-        {
-            is_deleted = true;
-            break;
-        }
+        fprintf(stderr,
+                "Incorrect number of arguments.\ncopwin [graph_path]\n");
+        return EXIT_FAILURE;
     }
-
-    // More likely than not, a vertex cannot be deleted.
-    if (!__builtin_expect(is_deleted, false))
+    const auto load_result = Graph_load(arena, argv[2]);
+    if (!load_result.success)
     {
-        return false;
+        RESULT_PRINT(load_result);
+        return EXIT_FAILURE;
     }
-
-#ifdef DEBUG
-    printf("\tEliminated node %lu\n", i);
-#endif
-
-    // Now delete this vertex.
-    for (size_t j = 0; j < neighbor_count; ++j)
-    {
-        // Remove this vertex from all neighbors,
-        // then push them to the revisit_queue if they
-        // are not already there.
-        const size_t neighbor_index = neighbors[j];
-        Array* const restrict neighbor = nodes + neighbor_index;
-        Array_removeByValue(neighbor, i);
-        if (!BitMap_get(revisit_map, neighbor_index))
-        {
-            BitMap_set(revisit_map, neighbor_index);
-            List_add(revisit_queue, arena, neighbor_index);
-        }
-    }
-
-    return true;
-}
-
-bool is_copwin(Arena* const restrict arena, const Graph graph)
-{
-    BitMap revisit_map = BitMap_new(arena, graph.vertex_count);
-    List revisit_queue = List_new(arena, 64);
-    size_t delete_count = 0;
-
-    // First scan.
-    for (size_t i = 0; i < graph.vertex_count; ++i)
-    {
-#ifdef DEBUG
-        printf("Processing node %lu\n", i);
-#endif
-        delete_count += try_remove_vertex(arena, graph.vertices, i,
-                                          &revisit_map, &revisit_queue);
-    }
-
-    // Process the revisit queue.
-    while (revisit_queue.size > 0)
-    {
-        const size_t i = List_pop(&revisit_queue);
-        if (!BitMap_get(&revisit_map, i))
-        {
-            continue; // This vertex was deleted already.
-        }
-#ifdef DEBUG
-        printf("Revisiting node %lu\n", i);
-#endif
-        delete_count += try_remove_vertex(arena, graph.vertices, i,
-                                          &revisit_map, &revisit_queue);
-    }
-
-    // If there's one vertex left, the graph is cop-win.
-    return delete_count == graph.vertex_count - 1;
-}
-
-int main(int argc, char* argv[])
-{
-    if (argc != 2)
-    {
-        printf("Expect the graph file path\n");
-        return 1;
-    }
-
-    Arena arena = Arena_new(ARENA_SIZE);
-    const Graph graph = Graph_load(&arena, argv[1]);
-    if (graph.vertices == nullptr)
-    {
-        return 1;
-    }
+    Graph graph = load_result.value.data;
     printf("Graph opened\n");
-    bool result;
-    BENCH(time_ns, result, is_copwin, &arena, graph);
+    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, arena);
+    printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
+           time_ns);
+    return EXIT_SUCCESS;
+}
+
+static constexpr Command COMMANDS[] = {
+    COMMAND(compile),
+    COMMAND(copwin),
+};
+
+int main(const int argc, const char* const argv[])
+{
+    if (argc < 2)
+    {
+        fprintf(stderr, "Expected command\n");
+        return EXIT_FAILURE;
+    }
+    Arena arena = Arena_new();
+    bool command_found = false;
+    int return_code = 0;
+    for (size_t i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); ++i)
+    {
+        if (strcmp(COMMANDS[i].name, argv[1]))
+        {
+            continue;
+        }
+        return_code = COMMANDS[i].func(&arena, argc, argv);
+        command_found = true;
+        break;
+    }
+    if (!command_found)
+    {
+        fprintf(stderr, "Unknown command: %s\n", argv[1]);
+        Arena_free(&arena);
+        return EXIT_FAILURE;
+    }
+
     Arena_free(&arena); // This is optional, but it doesn't really impact the
                         // performance.
-    printf("The graph is cop-win: %d\nTime spent: %lu ns\n", result, time_ns);
-    return 0;
+    return return_code;
 }

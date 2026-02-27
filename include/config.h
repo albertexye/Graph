@@ -15,18 +15,14 @@
 constexpr size_t ARENA_ALIGNMENT = 32;
 
 /**
- * @brief The size of the arena allocator.
- *
- * The program will crash if the size is too small.
+ * @brief The initial size of the arena allocator.
  */
-constexpr size_t ARENA_SIZE = 1 * 1024 * 1024;
+constexpr size_t ARENA_INITIAL_SIZE = 16;
 
 /**
- * @brief Whether the arena allocator checks bounds when allocating.
- *
- * Performance impact: low
+ * @brief The growth factor of the arena allocator when it runs out of memory.
  */
-#define ARENA_BOUNDS_CHECKING true
+constexpr size_t ARENA_GROWTH_FACTOR = 2;
 
 /**
  * @brief Whether arrays check bounds.

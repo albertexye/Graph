@@ -5,6 +5,7 @@
 
 #define BENCH(time_var, result_var, func, ...)                                 \
     uint64_t time_var;                                                         \
+    typeof(func(__VA_ARGS__)) result_var;                                      \
     {                                                                          \
         struct timespec start, end;                                            \
         timespec_get(&start, TIME_UTC);                                        \

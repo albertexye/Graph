@@ -2,8 +2,6 @@
 
 #include <stddef.h>
 
-#include "config.h"
-
 /**
  * @class Arena
  * @brief Arena allocator for better performance.
@@ -14,23 +12,10 @@
  */
 typedef struct Arena
 {
-    /**
-     * @brief The memory it holds.
-     */
-    void* memory;
-    /**
-     * @brief The next unaligned allocation position.
-     */
-    void* position;
-#if ARENA_BOUNDS_CHECKING
-    /**
-     * @brief The size of the memory.
-     * It's not useful unless we need to check if we are allocating more than
-     * what we have. This issue can be resolved when debugging. For the best
-     * performance, this information is not included in release build.
-     */
-    size_t size;
-#endif
+    void* head;
+    void* current;
+    size_t current_offset;
+    size_t current_size;
 } Arena;
 
 /**
@@ -38,13 +23,9 @@ typedef struct Arena
  *
  * The allocator will call calloc to allocate @p size bytes upon creation.
  *
- * Will crash in debug build when the system fails to allocate memory. Hope for
- * the best in release build.
- *
- * @param size The size of the allocator. Must be a multiple of ARENA_ALIGNMENT.
  * @return The created arena allocator.
  */
-Arena Arena_new(size_t size);
+Arena Arena_new(void);
 
 /**
  * @brief Releases the memory the allocator holds.
@@ -61,9 +42,6 @@ void Arena_free(Arena* arena);
  * The returned pointer is guaranteed to be @link ARENA_ALIGNMENT
  * ARENA_ALIGNMENT @endlink bytes aligned. The returned memory is guaranteed to
  * be zeroed.
- *
- * Will crash in debug build when there's no enough memory to allocate. Hope for
- * the best in release build.
  *
  * @param arena The arena allocator.
  * @param size The size requested.
