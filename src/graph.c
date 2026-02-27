@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,6 +92,54 @@ GraphSaveStatus Graph_save(const Graph* const graph,
     }
     fclose(file);
     return (GraphSaveStatus)STATUS_OK;
+}
+
+Graph Graph_random(Arena* const perm_arena, Arena* const temp_arena,
+                   const gsize_t n, const double p)
+{
+    const double p_adjusted = ((double)n * p - 1.) / (double)(n - 1);
+    const int p_cap = round(p_adjusted * (double)RAND_MAX);
+    List* const vertices = Arena_alloc(temp_arena, n * sizeof(List));
+    for (size_t i = 0; i < n - 1; ++i)
+    {
+        vertices[i] = List_new(temp_arena, 16);
+        List_add(vertices + i, temp_arena, i + 1);
+    }
+    vertices[n - 1] = List_new(temp_arena, 16);
+    List_add(vertices + n - 1, temp_arena, 0);
+    for (size_t i = 0; i < n - 1; ++i)
+    {
+        for (size_t j = 0; j <= i; ++j)
+        {
+            if (p_cap >= rand())
+            {
+                List_add(vertices + i, temp_arena, j);
+            }
+        }
+        for (size_t j = i + 2; j < n; ++j)
+        {
+            if (p_cap >= rand())
+            {
+                List_add(vertices + i, temp_arena, j);
+            }
+        }
+    }
+    for (size_t j = 1; j < n; ++j)
+    {
+        if (p_cap >= rand())
+        {
+            List_add(vertices + n - 1, temp_arena, j);
+        }
+    }
+    Graph graph = {
+        .vertices = Arena_alloc(perm_arena, sizeof(Array) * n),
+        .vertex_count = n,
+    };
+    for (size_t i = 0; i < n; ++i)
+    {
+        graph.vertices[i] = List_toArray(vertices + i, perm_arena);
+    }
+    return graph;
 }
 
 Graph Graph_copy(Arena* const arena, const Graph* const original)

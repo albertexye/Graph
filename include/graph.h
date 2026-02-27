@@ -38,6 +38,18 @@ STATUS_DEFINE GraphSaveStatus;
 GraphSaveStatus Graph_save(const Graph* graph, const char* file_path);
 
 /**
+ * @brief Generates a random strongly connected graph by generating a cycle and
+ * adding edges randomly.
+ *
+ * @param perm_arena The permanant arena allocator.
+ * @param temp_arena The temporary arena allocator.
+ * @param n The number of vertices.
+ * @param p The probability to form an edge between two vertices.
+ * @return The generated graph.
+ */
+Graph Graph_random(Arena* perm_arena, Arena* temp_arena, gsize_t n, double p);
+
+/**
  * @brief Makes a deep copy of the original graph.
  *
  * @param arena The arena allocator.
