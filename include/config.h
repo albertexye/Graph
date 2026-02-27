@@ -5,24 +5,20 @@
 #include <stdint.h>
 
 /**
- * @brief Byte alignment of allocated memory.
- * This helps improve performance when fetching integers from memory.
- * Must be a power of 2.
- *
- * In this case, a 32-byte alignment allows potential AVX2 optimizations.
- * Larger alignments can waste more memory, but the loss is marginal.
+ * @brief The initial size of the arena allocator in bytes.
  */
-constexpr size_t ARENA_ALIGNMENT = 32;
-
-/**
- * @brief The initial size of the arena allocator.
- */
-constexpr size_t ARENA_INITIAL_SIZE = 16;
+constexpr size_t ARENA_INITIAL_SIZE = 1 * 1024 * 1024;
 
 /**
  * @brief The growth factor of the arena allocator when it runs out of memory.
  */
 constexpr size_t ARENA_GROWTH_FACTOR = 2;
+
+/**
+ * @brief The maximum growth the arena allocator can make when it runs out of
+ * memory, in bytes.
+ */
+constexpr size_t ARENA_GROWTH_CAP = 64 * 1024 * 1024;
 
 /**
  * @brief Whether arrays check bounds.

@@ -7,8 +7,10 @@
 #include "graph.h"
 #include "main.h"
 
-static int compile(Arena* const arena, const int argc, const char* const* argv)
+static int compile(Arena* const perm_arena, Arena* const temp_arena,
+                   const int argc, const char* const* argv)
 {
+    (void)perm_arena;
     if (argc != 4)
     {
         fprintf(
@@ -16,7 +18,7 @@ static int compile(Arena* const arena, const int argc, const char* const* argv)
             "Incorrect number of arguments.\ncompile [src_path] [dst_path]\n");
         return EXIT_FAILURE;
     }
-    const auto compile_status = Graph_compile(arena, argv[3], argv[2]);
+    const auto compile_status = Graph_compile(temp_arena, argv[3], argv[2]);
     if (!compile_status.success)
     {
         STATUS_PRINT(compile_status);
@@ -26,7 +28,8 @@ static int compile(Arena* const arena, const int argc, const char* const* argv)
     return EXIT_SUCCESS;
 }
 
-static int copwin(Arena* const arena, const int argc, const char* const* argv)
+static int copwin(Arena* const perm_arena, Arena* const temp_arena,
+                  const int argc, const char* const* argv)
 {
     if (argc != 3)
     {
@@ -34,7 +37,7 @@ static int copwin(Arena* const arena, const int argc, const char* const* argv)
                 "Incorrect number of arguments.\ncopwin [graph_path]\n");
         return EXIT_FAILURE;
     }
-    const auto load_result = Graph_load(arena, argv[2]);
+    const auto load_result = Graph_load(perm_arena, argv[2]);
     if (!load_result.success)
     {
         RESULT_PRINT(load_result);
@@ -42,7 +45,7 @@ static int copwin(Arena* const arena, const int argc, const char* const* argv)
     }
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
-    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, arena);
+    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, temp_arena);
     printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
            time_ns);
     return EXIT_SUCCESS;
@@ -60,7 +63,8 @@ int main(const int argc, const char* const argv[])
         fprintf(stderr, "Expected command\n");
         return EXIT_FAILURE;
     }
-    Arena arena = Arena_new();
+    Arena perm_arena = Arena_new();
+    Arena temp_arena = Arena_new();
     bool command_found = false;
     int return_code = 0;
     for (size_t i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); ++i)
@@ -69,18 +73,19 @@ int main(const int argc, const char* const argv[])
         {
             continue;
         }
-        return_code = COMMANDS[i].func(&arena, argc, argv);
+        return_code = COMMANDS[i].func(&perm_arena, &temp_arena, argc, argv);
         command_found = true;
         break;
     }
+
+    Arena_free(&perm_arena);
+    Arena_free(&temp_arena);
+
     if (!command_found)
     {
         fprintf(stderr, "Unknown command: %s\n", argv[1]);
-        Arena_free(&arena);
         return EXIT_FAILURE;
     }
 
-    Arena_free(&arena); // This is optional, but it doesn't really impact the
-                        // performance.
     return return_code;
 }

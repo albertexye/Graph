@@ -7,15 +7,14 @@
  * @brief Arena allocator for better performance.
  *
  * The arena allocator requests a large chunk of memory from the system and
- * allocates that memory to other things. This is more efficient than @ref
- * malloc().
+ * allocates that memory to other data structures. This is more efficient than
+ * @ref malloc().
  */
 typedef struct Arena
 {
     void* head;
-    void* current;
-    size_t current_offset;
-    size_t current_size;
+    void* block;
+    size_t block_offset;
 } Arena;
 
 /**
@@ -35,6 +34,13 @@ Arena Arena_new(void);
  * @param arena The arena allocator to free.
  */
 void Arena_free(Arena* arena);
+
+/**
+ * @brief Clears the arena allocator without releasing the memory.
+ *
+ * @param arena The arena allocator to clear.
+ */
+void Arena_clear(Arena* arena);
 
 /**
  * @brief Allocates memory from the arena allocator.

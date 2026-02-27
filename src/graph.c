@@ -164,9 +164,13 @@ static int Graph_compareNeighbor(const void* const a, const void* const b)
     const gsize_t n1 = *(const gsize_t*)a;
     const gsize_t n2 = *(const gsize_t*)b;
     if (n1 > n2)
+    {
         return 1;
+    }
     if (n1 < n2)
+    {
         return -1;
+    }
     return 0;
 }
 
@@ -422,4 +426,58 @@ bool Graph_isCopwin(Graph* const restrict graph, Arena* const restrict arena)
 
     // If there's one vertex left, the graph is cop-win.
     return remove_count == graph->vertex_count - 1;
+}
+
+gsize_t Graph_countArcs(const Graph* const graph)
+{
+    gsize_t count = 0;
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        count += graph->vertices[i].size;
+    }
+    return count;
+}
+
+double Graph_calcDensity(const Graph* const graph)
+{
+    const double vertex_count = graph->vertex_count;
+    const double max_arc_count = vertex_count * vertex_count;
+    const double arc_count = Graph_countArcs(graph);
+    return arc_count / max_arc_count;
+}
+
+Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
+                   Arena* const temp_arena)
+{
+    List* const vertices =
+        Arena_alloc(temp_arena, sizeof(List) * graph->vertex_count);
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        vertices[i] = List_new(temp_arena, 16);
+    }
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        const Array original_vertex = graph->vertices[i];
+        for (size_t j = 0; j < original_vertex.size; ++j)
+        {
+            const gsize_t neighbor_index = original_vertex.numbers[j];
+            List_add(vertices + neighbor_index, temp_arena, j);
+        }
+    }
+    Graph inverted = {
+        .vertices =
+            Arena_alloc(perm_arena, sizeof(Array) * graph->vertex_count),
+        .vertex_count = graph->vertex_count,
+    };
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        inverted.vertices[i] = List_toArray(vertices + i, perm_arena);
+    }
+    return inverted;
+}
+
+size_t Graph_getRamSize(const Graph* const graph)
+{
+    return graph->vertex_count * sizeof(Array) +
+           Graph_countArcs(graph) * sizeof(gsize_t);
 }

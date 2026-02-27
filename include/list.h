@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "arena.h"
+#include "array.h"
 #include "config.h"
 
 /**
@@ -50,3 +51,12 @@ gsize_t List_pop(List* list);
  * @param list The list object.
  */
 void List_clear(List* list);
+
+/**
+ * @brief Converts a List to an Array by allocating new memory.
+ *
+ * @param list The list to convert.
+ * @param arena The arena allocator.
+ * @return The array that has the same data as the list.
+ */
+Array List_toArray(const List* list, Arena* arena);

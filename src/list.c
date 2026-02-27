@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "arena.h"
+#include "array.h"
 #include "config.h"
 #include "list.h"
 
@@ -47,3 +48,10 @@ gsize_t List_pop(List* const list)
 }
 
 void List_clear(List* const list) { list->size = 0; }
+
+Array List_toArray(const List* const list, Arena* const arena)
+{
+    const Array array = Array_new(arena, list->size);
+    memcpy(array.numbers, list->numbers, sizeof(gsize_t) * list->size);
+    return array;
+}

@@ -8,5 +8,5 @@
 typedef struct Command
 {
     const char* name;
-    int (*func)(Arena*, int, const char* const*);
+    int (*func)(Arena*, Arena*, int, const char* const*);
 } Command;
