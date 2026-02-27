@@ -10,11 +10,13 @@
 
 List List_new(Arena* const arena, const size_t cap)
 {
+#ifdef DEBUG
     if (cap == 0)
     {
         perror("List cap cannot be 0");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
+#endif
     return (List){.numbers = Arena_alloc(arena, sizeof(gsize_t) * cap),
                   .size = 0,
                   .cap = cap};
@@ -37,11 +39,11 @@ assign:
 
 gsize_t List_pop(List* const list)
 {
-#if LIST_BOUNDS_CHECKING
+#ifdef DEBUG
     if (list->size == 0)
     {
         perror("Popping from an empty list");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
 #endif
     return list->numbers[--list->size];

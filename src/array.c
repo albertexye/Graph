@@ -15,11 +15,11 @@ Array Array_new(Arena* const arena, const size_t size)
 
 void Array_removeByIndex(Array* const array, const size_t index)
 {
-#if ARRAY_BOUNDS_CHECKING
+#ifdef DEBUG
     if (index >= array->size)
     {
         perror("Array index out of range");
-        exit(1);
+        exit(EXIT_FAILURE);
     }
 #endif
     --array->size;
@@ -61,10 +61,10 @@ void Array_removeByValue(Array* const array, const gsize_t value)
     }
 #endif
 
-#if ARRAY_BOUNDS_CHECKING
+#ifdef DEBUG
     fprintf(stderr, "Array removing non-existent element: %" GSIZE_PRINT "\n",
             value);
-    exit(1);
+    exit(EXIT_FAILURE);
 #else
     unreachable();
 #endif

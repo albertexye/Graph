@@ -89,7 +89,7 @@ double Graph_calcDensity(const Graph* graph);
  *
  * @param graph The graph to invert.
  * @param perm_arena The arena allocator that holds permenant data.
- * @param temp_arena The arena allocator that holds temperary data.
+ * @param temp_arena The arena allocator that holds temporary data.
  * @return The inverted new graph.
  */
 Graph Graph_invert(const Graph* graph, Arena* perm_arena, Arena* temp_arena);

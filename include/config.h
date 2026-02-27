@@ -21,27 +21,6 @@ constexpr size_t ARENA_GROWTH_FACTOR = 2;
 constexpr size_t ARENA_GROWTH_CAP = 64 * 1024 * 1024;
 
 /**
- * @brief Whether arrays check bounds.
- *
- * Performance impact: medium
- */
-#define ARRAY_BOUNDS_CHECKING false
-
-/**
- * @brief Whether bitmaps check bounds.
- *
- * Performance impact: high
- */
-#define BITMAP_BOUNDS_CHECKING false
-
-/**
- * @brief Whether lists check bounds.
- *
- * Performance impact: medium
- */
-#define LIST_BOUNDS_CHECKING false
-
-/**
  * @brief Whether binary search is used in neighbor removal.
  */
 #define ENABLE_BINARY_SEARCH false

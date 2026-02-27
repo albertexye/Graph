@@ -11,7 +11,7 @@ BitMap BitMap_new(Arena* const arena, const size_t size)
     const size_t actual_size = (size + 7) / 8;
     uint8_t* const memory = Arena_alloc(arena, actual_size);
     return (BitMap){.data = memory,
-#if BITMAP_BOUNDS_CHECKING
+#ifdef DEBUG
                     .size = size
 #endif
     };
@@ -19,7 +19,7 @@ BitMap BitMap_new(Arena* const arena, const size_t size)
 
 bool BitMap_get(const BitMap* const bitmap, const size_t index)
 {
-#if BITMAP_BOUNDS_CHECKING
+#ifdef DEBUG
     if (index >= bitmap->size)
     {
         perror("Bitmap index out of range");
@@ -31,7 +31,7 @@ bool BitMap_get(const BitMap* const bitmap, const size_t index)
 
 void BitMap_set(BitMap* const bitmap, const size_t index)
 {
-#if BITMAP_BOUNDS_CHECKING
+#ifdef DEBUG
     if (index >= bitmap->size)
     {
         perror("Bitmap index out of range");
@@ -43,7 +43,7 @@ void BitMap_set(BitMap* const bitmap, const size_t index)
 
 void BitMap_unset(BitMap* const bitmap, const size_t index)
 {
-#if BITMAP_BOUNDS_CHECKING
+#ifdef DEBUG
     if (index >= bitmap->size)
     {
         perror("Bitmap index out of range");
