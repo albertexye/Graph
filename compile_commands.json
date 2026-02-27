@@ -106,5 +106,23 @@
     "directory": "/home/alex/Graph",
     "file": "/home/alex/Graph/src/main.c",
     "output": "/home/alex/Graph/build/debug/src/main.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
+      "build/debug/./src/result.o",
+      "src/result.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/result.c",
+    "output": "/home/alex/Graph/build/debug/src/result.o"
   }
 ]
