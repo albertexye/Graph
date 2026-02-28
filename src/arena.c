@@ -115,3 +115,26 @@ void* Arena_alloc(Arena* const arena, const size_t size)
     arena->block_offset = size + ARENA_HEADER_SIZE;
     return new_block + ARENA_HEADER_SIZE;
 }
+
+ArenaInfo Arena_getInfo(const Arena* const arena)
+{
+    const void* block = arena->head;
+    size_t size = 0;
+    size_t used = 0;
+    size_t block_count = 0;
+    while (block)
+    {
+        if (arena->block == block)
+        {
+            used = size + arena->block_offset;
+        }
+        size += *(size_t*)(block + sizeof(void*));
+        block = *(void**)block;
+        ++block_count;
+    }
+    return (ArenaInfo){
+        .size = size,
+        .used = used,
+        .block_count = block_count,
+    };
+}

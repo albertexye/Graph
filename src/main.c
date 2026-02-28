@@ -1,55 +1,12 @@
-#include <errno.h>
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "arena.h"
 #include "bench.h"
-#include "config.h"
+#include "cli.h"
 #include "graph.h"
-#include "main.h"
 #include "result.h"
-
-RESULT_DEFINE(gsize_t) StrToGsizeResult;
-
-static StrToGsizeResult str_to_gsize(const char* const str)
-{
-    char* end_ptr;
-    errno = 0;
-    const auto value = strtoull(str, &end_ptr, 10);
-    if (end_ptr == str)
-    {
-        return (StrToGsizeResult)RESULT_ERROR("invalid integer");
-    }
-    if (errno == ERANGE || value > GSIZE_MAX)
-    {
-        return (StrToGsizeResult)RESULT_ERROR("integer out of range");
-    }
-    if (*end_ptr != 0)
-    {
-        return (StrToGsizeResult)RESULT_ERROR("invalid integer");
-    }
-    return (StrToGsizeResult)RESULT_OK((gsize_t)value);
-}
-
-RESULT_DEFINE(double) StrToDoubleResult;
-
-static StrToDoubleResult str_to_double(const char* const str)
-{
-    char* end_ptr;
-    errno = 0;
-    const auto value = strtod(str, &end_ptr);
-    if (errno == ERANGE)
-    {
-        return (StrToDoubleResult)RESULT_ERROR("float out of range");
-    }
-    if (end_ptr == str || *end_ptr != 0)
-    {
-        return (StrToDoubleResult)RESULT_ERROR("invalid number");
-    }
-    return (StrToDoubleResult)RESULT_OK(value);
-}
 
 static int compile(Arena* const perm_arena, Arena* const temp_arena,
                    const int argc, const char* const* argv)
@@ -88,13 +45,12 @@ static int info(Arena* const perm_arena, Arena* const temp_arena,
         return EXIT_FAILURE;
     }
     const Graph graph = load_result.value.data;
-    const gsize_t vertex_count = graph.vertex_count;
-    const uint64_t arc_count = Graph_countArcs(&graph);
-    const double density = Graph_calcDensity(&graph);
-    const size_t ram = Graph_getRamSize(&graph);
-    printf("File Name: %s\nVertex Count: %" GSIZE_PRINT "\nArc Count: %" PRIu64
-           "\nDensity: %f\nRAM Usage: %zu bytes\n",
-           argv[2], vertex_count, arc_count, density, ram);
+    const GraphInfo info = Graph_getInfo(&graph);
+    printf("File Name: %s\nVertex Count: %" GSIZE_PRINT
+           "\nArc Count: %" GSIZE_PRINT
+           "\nDensity: %f\nRAM Usage: %zu bytes\nDisk Usage: %zu bytes\n",
+           argv[2], info.vertex_count, info.arc_count, info.density,
+           info.ram_usage, info.disk_usage);
     return EXIT_SUCCESS;
 }
 
@@ -142,7 +98,7 @@ static int copwin(Arena* const perm_arena, Arena* const temp_arena,
                 "Incorrect number of arguments.\ncopwin [graph_path]\n");
         return EXIT_FAILURE;
     }
-    const auto load_result = Graph_load(perm_arena, argv[2]);
+    const auto load_result = Graph_load(temp_arena, argv[2]);
     if (!load_result.success)
     {
         RESULT_PRINT(load_result);
@@ -150,17 +106,19 @@ static int copwin(Arena* const perm_arena, Arena* const temp_arena,
     }
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
-    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, temp_arena);
+    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena);
     printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
            time_ns);
     return EXIT_SUCCESS;
 }
 
-static void seed_rng(void)
+static unsigned seed_rng(void)
 {
     struct timespec time;
     timespec_get(&time, TIME_UTC);
-    srand(time.tv_sec);
+    const unsigned seed = time.tv_sec;
+    srand(seed);
+    return seed;
 }
 
 static constexpr Command COMMANDS[] = {
@@ -179,28 +137,43 @@ int main(const int argc, const char* const argv[])
     }
     Arena perm_arena = Arena_new();
     Arena temp_arena = Arena_new();
-    seed_rng();
+    {
+        const unsigned seed = seed_rng();
+        printf("RNG Seed: %u\n", seed);
+    }
     bool command_found = false;
-    int return_code = 0;
+    int exit_code = 0;
     for (size_t i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); ++i)
     {
         if (strcmp(COMMANDS[i].name, argv[1]))
         {
             continue;
         }
-        return_code = COMMANDS[i].func(&perm_arena, &temp_arena, argc, argv);
+        exit_code = COMMANDS[i].func(&perm_arena, &temp_arena, argc, argv);
         command_found = true;
         break;
+    }
+
+    if (!command_found)
+    {
+        fprintf(stderr, "Unknown command: %s\n", argv[1]);
+        exit_code = EXIT_FAILURE;
+    }
+
+    {
+        const ArenaInfo perm_info = Arena_getInfo(&perm_arena);
+        const ArenaInfo temp_info = Arena_getInfo(&temp_arena);
+
+        printf("Memory Usage:\n\tPermanent: %zu/%zu bytes, %zu blocks\n",
+               perm_info.used, perm_info.size, perm_info.block_count);
+        printf("\tTemporary: %zu/%zu bytes, %zu blocks\n", temp_info.used,
+               temp_info.size, temp_info.block_count);
+        printf("\tTotal: %zu/%zu bytes\n", perm_info.used + temp_info.used,
+               perm_info.size + temp_info.size);
     }
 
     Arena_free(&perm_arena);
     Arena_free(&temp_arena);
 
-    if (!command_found)
-    {
-        fprintf(stderr, "Unknown command: %s\n", argv[1]);
-        return EXIT_FAILURE;
-    }
-
-    return return_code;
+    return exit_code;
 }

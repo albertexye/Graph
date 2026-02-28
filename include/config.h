@@ -20,11 +20,6 @@ constexpr size_t ARENA_GROWTH_FACTOR = 2;
  */
 constexpr size_t ARENA_GROWTH_CAP = 64 * 1024 * 1024;
 
-/**
- * @brief Whether binary search is used in neighbor removal.
- */
-#define ENABLE_BINARY_SEARCH false
-
 /// gsize_t is the integer type of the graph.
 /// So it must be able to hold the number of vertices.
 /// The smaller the size is, the better the performance.

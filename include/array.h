@@ -5,43 +5,19 @@
 #include "arena.h"
 #include "config.h"
 
-/**
- * @class Array
- * @brief A fix-sized array of gsize_t.
- *
- * Members can be removed but not added.
- */
-typedef struct Array
-{
-    gsize_t* numbers;
-    size_t size;
-} Array;
+#define ARRAY_DEFINE(T, Name)                                                  \
+    typedef struct Name                                                        \
+    {                                                                          \
+        T* data;                                                               \
+        size_t size;                                                           \
+    } Name;                                                                    \
+                                                                               \
+    static inline Name Name##_new(Arena* const arena, const size_t size)       \
+    {                                                                          \
+        return (Name){                                                         \
+            .data = ARENA_ALLOC(arena, T, size),                               \
+            .size = size,                                                      \
+        };                                                                     \
+    }
 
-/**
- * @brief Creates a new array.
- *
- * @param arena The arena allocator.
- * @param size The size of the array.
- * @return The created Array.
- */
-Array Array_new(Arena* arena, size_t size);
-
-/**
- * @brief Removes one element by index.
- *
- * @param array The array to remove from.
- * @param index The index of the element.
- *
- * Panics in debug build if index is out of range.
- */
-void Array_removeByIndex(Array* array, size_t index);
-
-/**
- * @brief Removes one element by value.
- *
- * @param array The array to remove from.
- * @param value The value to be removed.
- *
- * Panics in debug build if value doesn't exist.
- */
-void Array_removeByValue(Array* array, gsize_t value);
+ARRAY_DEFINE(gsize_t, GsizeArray);
