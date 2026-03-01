@@ -32,7 +32,7 @@
         {                                                                      \
             goto assign;                                                       \
         }                                                                      \
-        list->cap *= 2;                                                        \
+        list->cap = list->cap + (list->cap + 1) / 2; /* growth factor: 1.5 */  \
         T* const memory = ARENA_ALLOC(arena, T, list->cap);                    \
         memcpy(memory, list->data, sizeof(T) * list->size);                    \
         list->data = memory;                                                   \

@@ -29,6 +29,33 @@ static int compile(Arena* const perm_arena, Arena* const temp_arena,
     return EXIT_SUCCESS;
 }
 
+static int decompile(Arena* const perm_arena, Arena* const temp_arena,
+                     const int argc, const char* const* argv)
+{
+    (void)perm_arena;
+    if (argc != 4)
+    {
+        fprintf(stderr, "Incorrect number of arguments.\ndecompile [src_path] "
+                        "[dst_path]\n");
+        return EXIT_FAILURE;
+    }
+    const auto load_result = Graph_load(temp_arena, argv[2]);
+    if (!load_result.success)
+    {
+        RESULT_PRINT(load_result);
+        return EXIT_FAILURE;
+    }
+    const Graph graph = load_result.value.data;
+    const auto decompile_status = Graph_decompile(&graph, argv[3]);
+    if (!decompile_status.success)
+    {
+        STATUS_PRINT(decompile_status);
+        return EXIT_FAILURE;
+    }
+    printf("Successfully decompiled graph.\n");
+    return EXIT_SUCCESS;
+}
+
 static int info(Arena* const perm_arena, Arena* const temp_arena,
                 const int argc, const char* const* argv)
 {
@@ -48,9 +75,10 @@ static int info(Arena* const perm_arena, Arena* const temp_arena,
     const GraphInfo info = Graph_getInfo(&graph);
     printf("File Name: %s\nVertex Count: %" GSIZE_PRINT
            "\nArc Count: %" GSIZE_PRINT
-           "\nDensity: %f\nRAM Usage: %zu bytes\nDisk Usage: %zu bytes\n",
+           "\nDensity: %f\nAverage Degree: %f\nRAM Usage: %zu bytes\nDisk "
+           "Usage: %zu bytes\n",
            argv[2], info.vertex_count, info.arc_count, info.density,
-           info.ram_usage, info.disk_usage);
+           info.average_degree, info.ram_usage, info.disk_usage);
     return EXIT_SUCCESS;
 }
 
@@ -61,7 +89,7 @@ static int random(Arena* const perm_arena, Arena* const temp_arena,
     if (argc != 5)
     {
         fprintf(stderr, "Incorrect number of arguments.\nrandom [output_path] "
-                        "[vertex_count] [p]\n");
+                        "[vertex_count] [target_density]\n");
         return EXIT_FAILURE;
     }
     const auto vertex_count_result = str_to_gsize(argv[3]);
@@ -78,7 +106,8 @@ static int random(Arena* const perm_arena, Arena* const temp_arena,
         return EXIT_FAILURE;
     }
     const double p = p_result.value.data;
-    const Graph graph = Graph_random(temp_arena, temp_arena, vertex_count, p);
+    const Graph graph =
+        Graph_randomWithDensity(temp_arena, temp_arena, vertex_count, p);
     const auto save_status = Graph_save(&graph, argv[2]);
     if (!save_status.success)
     {
@@ -98,7 +127,7 @@ static int copwin(Arena* const perm_arena, Arena* const temp_arena,
                 "Incorrect number of arguments.\ncopwin [graph_path]\n");
         return EXIT_FAILURE;
     }
-    const auto load_result = Graph_load(temp_arena, argv[2]);
+    const auto load_result = Graph_load(perm_arena, argv[2]);
     if (!load_result.success)
     {
         RESULT_PRINT(load_result);
@@ -112,6 +141,32 @@ static int copwin(Arena* const perm_arena, Arena* const temp_arena,
     return EXIT_SUCCESS;
 }
 
+static int bench(Arena* const perm_arena, Arena* const temp_arena,
+                 const int argc, const char* const* argv)
+{
+    (void)argc;
+    (void)argv;
+    for (size_t i = 8; i < 16; ++i)
+    {
+        const size_t n = 1 << i;
+        uint64_t time_sum = 0;
+        for (size_t j = 0; j < 8; ++j)
+        {
+            const Graph graph =
+                Graph_randomWithDegree(temp_arena, temp_arena, n, 3.0);
+            BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
+                  temp_arena);
+            (void)is_copwin;
+            time_sum += time_ns;
+            Arena_clear(perm_arena);
+            Arena_clear(temp_arena);
+        }
+        const uint64_t time_average = time_sum / 8;
+        printf("n = %zu, t = %f ms\n", n, (double)time_average / 1000000);
+    }
+    return EXIT_SUCCESS;
+}
+
 static unsigned seed_rng(void)
 {
     struct timespec time;
@@ -122,10 +177,8 @@ static unsigned seed_rng(void)
 }
 
 static constexpr Command COMMANDS[] = {
-    COMMAND(compile),
-    COMMAND(copwin),
-    COMMAND(info),
-    COMMAND(random),
+    COMMAND(compile), COMMAND(decompile), COMMAND(copwin),
+    COMMAND(info),    COMMAND(random),    COMMAND(bench),
 };
 
 int main(const int argc, const char* const argv[])

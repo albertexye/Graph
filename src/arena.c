@@ -69,6 +69,8 @@ void Arena_clear(Arena* const arena)
 {
     arena->block = arena->head;
     arena->block_offset = ARENA_HEADER_SIZE;
+    memset(arena->block + ARENA_HEADER_SIZE, 0,
+           ARENA_INITIAL_SIZE - ARENA_HEADER_SIZE);
 }
 
 void* Arena_alloc(Arena* const arena, const size_t size)
@@ -102,6 +104,7 @@ void* Arena_alloc(Arena* const arena, const size_t size)
     {
         new_block_size = size + ARENA_HEADER_SIZE;
     }
+    printf("Allocating a new block with size %zu bytes\n", new_block_size);
     void* const new_block = calloc(new_block_size, 1);
     if (new_block == nullptr)
     {

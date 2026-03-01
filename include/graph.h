@@ -20,6 +20,7 @@ typedef struct GraphInfo
     gsize_t vertex_count;
     gsize_t arc_count;
     double density;
+    double average_degree;
     size_t ram_usage;
     size_t disk_usage;
 } GraphInfo;
@@ -33,7 +34,7 @@ RESULT_DEFINE(Graph) GraphLoadResult;
  * @param file_path The file path of the graph file.
  * @return The loaded graph.
  */
-GraphLoadResult Graph_load(Arena* arena, const char* file_path);
+[[nodiscard]] GraphLoadResult Graph_load(Arena* arena, const char* file_path);
 
 /**
  * @brief Saves a graph to a file.
@@ -42,19 +43,27 @@ GraphLoadResult Graph_load(Arena* arena, const char* file_path);
  * @param file_path The file path to write to.
  * @return Whether the operation is successful.
  */
-Status Graph_save(const Graph* graph, const char* file_path);
+[[nodiscard]] Status Graph_save(const Graph* graph, const char* file_path);
+
+Graph Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n,
+                        double p);
 
 /**
  * @brief Generates a random strongly connected graph by generating a cycle and
- * adding edges randomly.
+ * adding edges randomly. The probability of forming an edge is determined by
+ * the target density.
  *
  * @param perm_arena The permanant arena allocator.
  * @param temp_arena The temporary arena allocator.
  * @param n The number of vertices.
- * @param p The probability to form an edge between two vertices.
+ * @param density The target density.
  * @return The generated graph.
  */
-Graph Graph_random(Arena* perm_arena, Arena* temp_arena, gsize_t n, double p);
+Graph Graph_randomWithDensity(Arena* perm_arena, Arena* temp_arena, gsize_t n,
+                              double density);
+
+Graph Graph_randomWithDegree(Arena* perm_arena, Arena* temp_arena, gsize_t n,
+                             double degree);
 
 /**
  * @brief Makes a deep copy of the original graph.
@@ -73,7 +82,10 @@ Graph Graph_copy(Arena* arena, const Graph* original);
  * @param src_path The input text file path.
  * @return Whether the compilation is successful.
  */
-Status Graph_compile(Arena* arena, const char* dst_path, const char* src_path);
+[[nodiscard]] Status Graph_compile(Arena* arena, const char* dst_path,
+                                   const char* src_path);
+
+[[nodiscard]] Status Graph_decompile(const Graph* graph, const char* dst_path);
 
 /**
  * @brief Checks if the graph is cop-win. Will modify the graph.

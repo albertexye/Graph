@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ GraphLoadResult Graph_load(Arena* const arena, const char* const file_path)
     {
         gsize_t neighbor_count;
         if (fread(&neighbor_count, sizeof(neighbor_count), 1, file) != 1 ||
-            neighbor_count >= vertex_count)
+            neighbor_count > vertex_count || neighbor_count == 0)
         {
             fclose(file);
             return (GraphLoadResult)RESULT_ERROR(
@@ -90,18 +91,27 @@ Status Graph_save(const Graph* const graph, const char* const file_path)
     return STATUS_OK;
 }
 
-Graph Graph_random(Arena* const perm_arena, Arena* const temp_arena,
-                   const gsize_t n, const double p)
+Graph Graph_randomWithP(Arena* const perm_arena, Arena* const temp_arena,
+                        const gsize_t n, const double p)
 {
-    const double p_adjusted = ((double)n * p - 1.) / (double)(n - 1);
-    const int p_cap = (int)(p_adjusted * (double)RAND_MAX);
+    assert(n > 0 && p > 0. && p <= 1.);
+    const int p_cap = (int)(p * (double)RAND_MAX);
     GsizeList* const vertices = ARENA_ALLOC(temp_arena, GsizeList, n);
+
+    // Calculate how much memory we should pre-allocate
+    // The random process will result in a binomial distribution,
+    // the mean length is n * p + 1, while the std dev is sqrt(n*p*(1-p))
+    const double mean_len = (double)n * p + 1.;
+    const double std_dev = sqrt((double)n * p * (1. - p));
+    // We allocate mean + 1*std_dev elements to cover 84% of the cases.
+    const size_t prealloc_size = (size_t)round(mean_len + std_dev);
+
     for (size_t i = 0; i < n - 1; ++i)
     {
-        vertices[i] = GsizeList_new(temp_arena, 16);
+        vertices[i] = GsizeList_new(temp_arena, prealloc_size);
         GsizeList_add(vertices + i, temp_arena, i + 1);
     }
-    vertices[n - 1] = GsizeList_new(temp_arena, 16);
+    vertices[n - 1] = GsizeList_new(temp_arena, prealloc_size);
     GsizeList_add(vertices + n - 1, temp_arena, 0);
     for (size_t i = 0; i < n - 1; ++i)
     {
@@ -141,6 +151,22 @@ Graph Graph_random(Arena* const perm_arena, Arena* const temp_arena,
     return graph;
 }
 
+Graph Graph_randomWithDensity(Arena* const perm_arena, Arena* const temp_arena,
+                              const gsize_t n, const double density)
+{
+    assert(density > 1. / (double)n);
+    const double p = ((double)n * density - 1.) / (double)(n - 1);
+    return Graph_randomWithP(perm_arena, temp_arena, n, p);
+}
+
+Graph Graph_randomWithDegree(Arena* const perm_arena, Arena* const temp_arena,
+                             const gsize_t n, const double degree)
+{
+    assert(n > 0 && degree >= 1.0);
+    const double p = (degree - 1.0) / (double)n;
+    return Graph_randomWithP(perm_arena, temp_arena, n, p);
+}
+
 Graph Graph_copy(Arena* const arena, const Graph* const original)
 {
     Graph graph = {.vertices =
@@ -165,7 +191,7 @@ RESULT_DEFINE(gsize_t) GraphReadNumberResult;
  * @param number The output number.
  * @return true if read successfully, false otherwise.
  */
-static GraphReadNumberResult Graph_readNumber(FILE* const file)
+[[nodiscard]] static GraphReadNumberResult Graph_readNumber(FILE* const file)
 {
     int c;
     gsize_t number = 0;
@@ -210,8 +236,8 @@ RESULT_DEFINE(GsizeList) CountVerticesResult;
  * @param file The file stream.
  * @return A list of the lengths of each vertex in order.
  */
-static CountVerticesResult Graph_countVertices(Arena* const arena,
-                                               FILE* const file)
+[[nodiscard]] static CountVerticesResult Graph_countVertices(Arena* const arena,
+                                                             FILE* const file)
 {
     GsizeList vertex_sizes = GsizeList_new(arena, 64);
     char c;
@@ -285,6 +311,76 @@ Status Graph_compile(Arena* const arena, const char* const dst_path,
     return STATUS_OK;
 }
 
+[[nodiscard]] static Status Graph_writeNumber(FILE* const file,
+                                              const gsize_t number)
+{
+    if (number == 0)
+    {
+        if (fputc('0', file) == EOF)
+        {
+            return STATUS_ERROR("failed to write number");
+        }
+        return STATUS_OK;
+    }
+    char stack[GSIZE_MAX_DECIMAL_LEN];
+    size_t len = 0;
+    gsize_t n = number;
+    while (n)
+    {
+        const char c = n % 10 + '0';
+        n /= 10;
+        stack[len++] = c;
+    }
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (fputc(stack[len - 1 - i], file) == EOF)
+        {
+            return STATUS_ERROR("failed to write number");
+        }
+    }
+    return STATUS_OK;
+}
+
+Status Graph_decompile(const Graph* const graph, const char* const dst_path)
+{
+    FILE* const file = fopen(dst_path, "wb");
+    if (file == nullptr)
+    {
+        return STATUS_ERROR("failed to open file");
+    }
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        const GsizeArray vertex = graph->vertices[i];
+        const auto status = Graph_writeNumber(file, vertex.data[0]);
+        if (!status.success)
+        {
+            fclose(file);
+            return status;
+        }
+        for (size_t j = 1; j < vertex.size; ++j)
+        {
+            if (fputc(',', file) == EOF)
+            {
+                fclose(file);
+                return STATUS_ERROR("failed to write comma");
+            }
+            const auto status = Graph_writeNumber(file, vertex.data[j]);
+            if (!status.success)
+            {
+                fclose(file);
+                return status;
+            }
+        }
+        if (fputc('\n', file) == EOF)
+        {
+            fclose(file);
+            return STATUS_ERROR("failed to write new line");
+        }
+    }
+    fclose(file);
+    return STATUS_OK;
+}
+
 typedef struct Configuration
 {
     gsize_t cop, robber;
@@ -302,45 +398,91 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     gsize_t* const robber_state =
         ARENA_ALLOC(temp_arena, gsize_t, n * n); // r_{xy}
     size_t capture_counter = n * 2;
-    Queue queue = Queue_new(temp_arena, n);
+    Queue queue = Queue_new(temp_arena, n); // r_{xy} to process
+    // Initialize robber_state
     for (size_t i = 0; i < n; ++i)
     {
+        // i is the cop position
         for (size_t j = 0; j < n; ++j)
         {
-            robber_state[i * n + j] = inverted.vertices[i].size;
+            // j is the robber position
+            // So, r_{ij} has c_{xj} as the previous moves,
+            // where x is within N_G(i)
+            robber_state[i * n + j] = graph->vertices[j].size;
         }
-        BitMap_set(&cop_state, i * i + i);
-        robber_state[i * i + i] = 0;
+        robber_state[i * n + i] = 0;
+        // r_{ii} is to be processed, because it's a capture config
         Queue_add(&queue, temp_arena, (Configuration){.cop = i, .robber = i});
+    }
+    // Initialize cop_state
+    for (size_t i = 0; i < n; ++i)
+    {
+        // c_{ii} is marked as captured
+        BitMap_set(&cop_state, i * n + i);
+        const GsizeArray robber_vertex = inverted.vertices[i];
+        for (size_t j = 0; j < robber_vertex.size; ++j)
+        {
+            // r_{ij} is the previous move
+            const gsize_t prev_r_pos = robber_vertex.data[j];
+            const size_t index = i * n + prev_r_pos;
+            if (robber_state[index] == 0)
+            {
+                continue;
+            }
+            // Decrease the counter for the previous move
+            --robber_state[index];
+            // If the counter becomes 0, all of the previous move's neighbors
+            // are captured, so the previous move is also captured.
+            if (robber_state[index] == 0)
+            {
+                ++capture_counter;
+                // Add this previous move to the queue to process later.
+                Queue_add(&queue, temp_arena,
+                          (Configuration){
+                              .cop = i,
+                              .robber = prev_r_pos,
+                          });
+            }
+        }
     }
     while (queue.size > 0)
     {
-        const Configuration configuration = Queue_pop(&queue);
-        const GsizeArray cop_vertex = inverted.vertices[configuration.cop];
+        // configuration is r_{xy} that is newly captured
+        const Configuration config = Queue_pop(&queue);
+        const GsizeArray cop_vertex = inverted.vertices[config.cop];
+        // Mark its previous c_{zy} vertices as captured.
         for (size_t i = 0; i < cop_vertex.size; ++i)
         {
-            const gsize_t next_cop_pos = cop_vertex.data[i];
-            const size_t index = next_cop_pos * n + configuration.robber;
+            const gsize_t prev_c_pos = cop_vertex.data[i];
+            const size_t index = prev_c_pos * n + config.robber;
+            // Skip if already captured.
             if (BitMap_get(&cop_state, index))
             {
                 continue;
             }
             ++capture_counter;
             BitMap_set(&cop_state, index);
-            const GsizeArray robber_vertex =
-                inverted.vertices[configuration.robber];
+            const GsizeArray robber_vertex = inverted.vertices[config.robber];
+            // Decrease the counters for r_{za}, where a is the previous robber
+            // move.
             for (size_t j = 0; j < robber_vertex.size; ++j)
             {
-                const gsize_t next_robber_pos = robber_vertex.data[i];
-                const size_t index = next_cop_pos * n + next_robber_pos;
+                const gsize_t prev_r_pos = robber_vertex.data[j];
+                const size_t index = prev_c_pos * n + prev_r_pos;
+                if (robber_state[index] == 0)
+                {
+                    continue;
+                }
                 --robber_state[index];
+                // All neighbors of r_{za} are captured, so r_{za} is also
+                // captured.
                 if (robber_state[index] == 0)
                 {
                     ++capture_counter;
                     Queue_add(&queue, temp_arena,
                               (Configuration){
-                                  .cop = next_cop_pos,
-                                  .robber = next_robber_pos,
+                                  .cop = prev_c_pos,
+                                  .robber = prev_r_pos,
                               });
                 }
             }
@@ -349,7 +491,7 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     return capture_counter == n * n * 2;
 }
 
-static gsize_t Graph_countArcs(const Graph* const graph)
+[[nodiscard]] static gsize_t Graph_countArcs(const Graph* const graph)
 {
     gsize_t count = 0;
     for (size_t i = 0; i < graph->vertex_count; ++i)
@@ -366,13 +508,21 @@ static double Graph_calcDensity(const gsize_t vertex_count,
     return (double)arc_count / max_arc_count;
 }
 
-size_t Graph_getRamUsage(const gsize_t vertex_count, const gsize_t arc_count)
+static double Graph_calcAverageDegree(const gsize_t vertex_count,
+                                      const gsize_t arc_count)
+{
+    return (double)arc_count / (double)vertex_count;
+}
+
+static size_t Graph_getRamUsage(const gsize_t vertex_count,
+                                const gsize_t arc_count)
 {
     return (size_t)vertex_count * sizeof(GsizeArray) +
            (size_t)arc_count * sizeof(gsize_t);
 }
 
-size_t Graph_getDiskUsage(const gsize_t vertex_count, const gsize_t arc_count)
+static size_t Graph_getDiskUsage(const gsize_t vertex_count,
+                                 const gsize_t arc_count)
 {
     return sizeof(gsize_t) + (size_t)vertex_count * sizeof(gsize_t) +
            (size_t)arc_count * sizeof(gsize_t);
@@ -382,6 +532,8 @@ GraphInfo Graph_getInfo(const Graph* const graph)
 {
     const gsize_t arc_count = Graph_countArcs(graph);
     const double density = Graph_calcDensity(graph->vertex_count, arc_count);
+    const double average_degree =
+        Graph_calcAverageDegree(graph->vertex_count, arc_count);
     const size_t ram_usage = Graph_getRamUsage(graph->vertex_count, arc_count);
     const size_t disk_usage =
         Graph_getDiskUsage(graph->vertex_count, arc_count);
@@ -389,6 +541,7 @@ GraphInfo Graph_getInfo(const Graph* const graph)
         .vertex_count = graph->vertex_count,
         .arc_count = arc_count,
         .density = density,
+        .average_degree = average_degree,
         .ram_usage = ram_usage,
         .disk_usage = disk_usage,
     };
@@ -401,7 +554,9 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
         ARENA_ALLOC(temp_arena, GsizeList, graph->vertex_count);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        vertices[i] = GsizeList_new(temp_arena, 16);
+        vertices[i] =
+            GsizeList_new(temp_arena, 16); // We can't assume the distribution,
+                                           // so I just made it start with 16.
     }
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
