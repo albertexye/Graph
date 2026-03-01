@@ -28,24 +28,6 @@
       "-I./include",
       "-c",
       "-o",
-      "build/debug/./src/array.o",
-      "src/array.c"
-    ],
-    "directory": "/home/alex/Graph",
-    "file": "/home/alex/Graph/src/array.c",
-    "output": "/home/alex/Graph/build/debug/src/array.o"
-  },
-  {
-    "arguments": [
-      "/usr/bin/clang",
-      "-Wall",
-      "-Wextra",
-      "-std=c23",
-      "-g",
-      "-DDEBUG",
-      "-I./include",
-      "-c",
-      "-o",
       "build/debug/./src/bitmap.o",
       "src/bitmap.c"
     ],
@@ -64,12 +46,12 @@
       "-I./include",
       "-c",
       "-o",
-      "build/debug/./src/graph.o",
-      "src/graph.c"
+      "build/debug/./src/cli.o",
+      "src/cli.c"
     ],
     "directory": "/home/alex/Graph",
-    "file": "/home/alex/Graph/src/graph.c",
-    "output": "/home/alex/Graph/build/debug/src/graph.o"
+    "file": "/home/alex/Graph/src/cli.c",
+    "output": "/home/alex/Graph/build/debug/src/cli.o"
   },
   {
     "arguments": [
@@ -82,12 +64,12 @@
       "-I./include",
       "-c",
       "-o",
-      "build/debug/./src/list.o",
-      "src/list.c"
+      "build/debug/./src/graph.o",
+      "src/graph.c"
     ],
     "directory": "/home/alex/Graph",
-    "file": "/home/alex/Graph/src/list.c",
-    "output": "/home/alex/Graph/build/debug/src/list.o"
+    "file": "/home/alex/Graph/src/graph.c",
+    "output": "/home/alex/Graph/build/debug/src/graph.o"
   },
   {
     "arguments": [

@@ -1,4 +1,3 @@
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,7 +94,7 @@ Graph Graph_random(Arena* const perm_arena, Arena* const temp_arena,
                    const gsize_t n, const double p)
 {
     const double p_adjusted = ((double)n * p - 1.) / (double)(n - 1);
-    const int p_cap = round(p_adjusted * (double)RAND_MAX);
+    const int p_cap = (int)(p_adjusted * (double)RAND_MAX);
     GsizeList* const vertices = ARENA_ALLOC(temp_arena, GsizeList, n);
     for (size_t i = 0; i < n - 1; ++i)
     {
@@ -201,28 +200,6 @@ static GraphReadNumberResult Graph_readNumber(FILE* const file)
     return (GraphReadNumberResult)RESULT_OK(number);
 }
 
-/**
- * @brief The comparison function for neighbor lists.
- *
- * @param a The first element.
- * @param b The second element.
- * @return 1 if a > b; -1 if a < b; 0 if a = b.
- */
-static int Graph_compareNeighbor(const void* const a, const void* const b)
-{
-    const gsize_t n1 = *(const gsize_t*)a;
-    const gsize_t n2 = *(const gsize_t*)b;
-    if (n1 > n2)
-    {
-        return 1;
-    }
-    if (n1 < n2)
-    {
-        return -1;
-    }
-    return 0;
-}
-
 RESULT_DEFINE(GsizeList) CountVerticesResult;
 
 /**
@@ -297,7 +274,6 @@ Status Graph_compile(Arena* const arena, const char* const dst_path,
             }
             vertex.data[j] = read_number_result.value.data;
         }
-        qsort(vertex.data, vertex.size, sizeof(gsize_t), Graph_compareNeighbor);
         graph.vertices[i] = vertex;
     }
     fclose(src_file);
