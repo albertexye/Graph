@@ -56,6 +56,34 @@ static int decompile(Arena* const perm_arena, Arena* const temp_arena,
     return EXIT_SUCCESS;
 }
 
+static int invert(Arena* const perm_arena, Arena* const temp_arena,
+                  const int argc, const char* const* argv)
+{
+    (void)perm_arena;
+    if (argc != 4)
+    {
+        fprintf(stderr, "Incorrect number of arguments.\ninvert [src_path] "
+                        "[dst_path]\n");
+        return EXIT_FAILURE;
+    }
+    const auto load_result = Graph_load(temp_arena, argv[2]);
+    if (!load_result.success)
+    {
+        RESULT_PRINT(load_result);
+        return EXIT_FAILURE;
+    }
+    const Graph graph = load_result.value.data;
+    const Graph inverted = Graph_invert(&graph, temp_arena, temp_arena);
+    const auto save_status = Graph_save(&inverted, argv[3]);
+    if (!save_status.success)
+    {
+        STATUS_PRINT(save_status);
+        return EXIT_FAILURE;
+    }
+    printf("Successfully inverted graph.\n");
+    return EXIT_SUCCESS;
+}
+
 static int info(Arena* const perm_arena, Arena* const temp_arena,
                 const int argc, const char* const* argv)
 {
@@ -177,7 +205,7 @@ static unsigned seed_rng(void)
 }
 
 static constexpr Command COMMANDS[] = {
-    COMMAND(compile), COMMAND(decompile), COMMAND(copwin),
+    COMMAND(compile), COMMAND(decompile), COMMAND(invert), COMMAND(copwin),
     COMMAND(info),    COMMAND(random),    COMMAND(bench),
 };
 

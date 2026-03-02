@@ -550,21 +550,14 @@ GraphInfo Graph_getInfo(const Graph* const graph)
 Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
                    Arena* const temp_arena)
 {
-    GsizeList* const vertices =
-        ARENA_ALLOC(temp_arena, GsizeList, graph->vertex_count);
-    for (size_t i = 0; i < graph->vertex_count; ++i)
-    {
-        vertices[i] =
-            GsizeList_new(temp_arena, 16); // We can't assume the distribution,
-                                           // so I just made it start with 16.
-    }
+    GsizeArray vertex_sizes = GsizeArray_new(temp_arena, graph->vertex_count);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
         const GsizeArray original_vertex = graph->vertices[i];
         for (size_t j = 0; j < original_vertex.size; ++j)
         {
             const gsize_t neighbor_index = original_vertex.data[j];
-            GsizeList_add(vertices + neighbor_index, temp_arena, j);
+            ++vertex_sizes.data[neighbor_index];
         }
     }
     Graph inverted = {
@@ -573,10 +566,19 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
     };
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        GsizeArray vertex = GsizeArray_new(perm_arena, vertices[i].size);
-        memcpy(vertex.data, vertices[i].data,
-               sizeof(gsize_t) * vertices[i].size);
-        inverted.vertices[i] = vertex;
+        inverted.vertices[i] = GsizeArray_new(perm_arena, vertex_sizes.data[i]);
+    }
+    memset(vertex_sizes.data, 0, sizeof(gsize_t) * vertex_sizes.size);
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        const GsizeArray original_vertex = graph->vertices[i];
+        for (size_t j = 0; j < original_vertex.size; ++j)
+        {
+            const gsize_t neighbor_index = original_vertex.data[j];
+            inverted.vertices[neighbor_index]
+                .data[vertex_sizes.data[neighbor_index]] = i;
+            ++vertex_sizes.data[neighbor_index];
+        }
     }
     return inverted;
 }
