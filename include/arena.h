@@ -12,17 +12,10 @@
  */
 typedef struct Arena
 {
-    void* head;
-    void* block;
-    size_t block_offset;
-} Arena;
-
-typedef struct ArenaInfo
-{
-    size_t size;
+    void* memory;
     size_t used;
-    size_t block_count;
-} ArenaInfo;
+    size_t size;
+} Arena;
 
 /**
  * @brief Creates a new arena allocator.
@@ -31,7 +24,7 @@ typedef struct ArenaInfo
  *
  * @return The created arena allocator.
  */
-Arena Arena_new(void);
+Arena Arena_new(size_t size);
 
 /**
  * @brief Releases the memory the allocator holds.
@@ -63,5 +56,3 @@ void Arena_clear(Arena* arena);
 void* Arena_alloc(Arena* arena, size_t size);
 
 #define ARENA_ALLOC(arena, T, n) (T*)Arena_alloc((arena), sizeof(T) * (n))
-
-ArenaInfo Arena_getInfo(const Arena* arena);

@@ -45,12 +45,25 @@ RESULT_DEFINE(Graph) GraphLoadResult;
  */
 [[nodiscard]] Status Graph_save(const Graph* graph, const char* file_path);
 
-Graph Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n,
-                        double p);
+RESULT_DEFINE(Graph) GraphRandomResult;
 
 /**
  * @brief Generates a random strongly connected graph by generating a cycle and
- * adding edges randomly. The probability of forming an edge is determined by
+ * adding arcs randomly. The probability of forming an arc between any two
+ * vertices is p after the initial circular connection.
+ *
+ * @param perm_arena The permanant arena allocator.
+ * @param temp_arena The temporary arena allocator.
+ * @param n The number of vertices.
+ * @param p The probability an arc will form.
+ * @return The generated graph.
+ */
+[[nodiscard]] GraphRandomResult
+Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n, double p);
+
+/**
+ * @brief Generates a random strongly connected graph by generating a cycle and
+ * adding arcs randomly. The probability of forming an arc is determined by
  * the target density.
  *
  * @param perm_arena The permanant arena allocator.
@@ -59,11 +72,26 @@ Graph Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n,
  * @param density The target density.
  * @return The generated graph.
  */
-Graph Graph_randomWithDensity(Arena* perm_arena, Arena* temp_arena, gsize_t n,
-                              double density);
+[[nodiscard]] GraphRandomResult Graph_randomWithDensity(Arena* perm_arena,
+                                                        Arena* temp_arena,
+                                                        gsize_t n,
+                                                        double density);
 
-Graph Graph_randomWithDegree(Arena* perm_arena, Arena* temp_arena, gsize_t n,
-                             double degree);
+/**
+ * @brief Generates a random strongly connected graph by generating a cycle and
+ * adding arcs randomly. The probability of forming an arc is determined by
+ * the target degree.
+ *
+ * @param perm_arena The permanant arena allocator.
+ * @param temp_arena The temporary arena allocator.
+ * @param n The number of vertices.
+ * @param degree The target degree.
+ * @return The generated graph.
+ */
+[[nodiscard]] GraphRandomResult Graph_randomWithDegree(Arena* perm_arena,
+                                                       Arena* temp_arena,
+                                                       gsize_t n,
+                                                       double degree);
 
 /**
  * @brief Makes a deep copy of the original graph.
@@ -74,6 +102,8 @@ Graph Graph_randomWithDegree(Arena* perm_arena, Arena* temp_arena, gsize_t n,
  */
 Graph Graph_copy(Arena* arena, const Graph* original);
 
+RESULT_DEFINE(Graph) GraphCompileResult;
+
 /**
  * @brief Compiles a text graph to its binary representation.
  *
@@ -82,8 +112,8 @@ Graph Graph_copy(Arena* arena, const Graph* original);
  * @param src_path The input text file path.
  * @return Whether the compilation is successful.
  */
-[[nodiscard]] Status Graph_compile(Arena* arena, const char* dst_path,
-                                   const char* src_path);
+[[nodiscard]] GraphCompileResult
+Graph_compile(Arena* perm_arena, Arena* temp_arena, const char* src_path);
 
 [[nodiscard]] Status Graph_decompile(const Graph* graph, const char* dst_path);
 

@@ -6,98 +6,87 @@
 #include "bench.h"
 #include "cli.h"
 #include "graph.h"
+#include "random.h"
 #include "result.h"
 
-static int compile(Arena* const perm_arena, Arena* const temp_arena,
-                   const int argc, const char* const* argv)
+static bool compile(Arena* const perm_arena, Arena* const temp_arena,
+                    const CommandArgument* args)
 {
-    (void)perm_arena;
-    if (argc != 4)
+    const char* const src_path = args[0].string;
+    const char* const dst_path = args[1].string;
+    const auto compile_result = Graph_compile(perm_arena, temp_arena, src_path);
+    if (!compile_result.success)
     {
-        fprintf(
-            stderr,
-            "Incorrect number of arguments.\ncompile [src_path] [dst_path]\n");
-        return EXIT_FAILURE;
+        RESULT_PRINT(compile_result);
+        return false;
     }
-    const auto compile_status = Graph_compile(temp_arena, argv[3], argv[2]);
-    if (!compile_status.success)
-    {
-        STATUS_PRINT(compile_status);
-        return EXIT_FAILURE;
-    }
-    printf("Successfully compiled graph.\n");
-    return EXIT_SUCCESS;
-}
-
-static int decompile(Arena* const perm_arena, Arena* const temp_arena,
-                     const int argc, const char* const* argv)
-{
-    (void)perm_arena;
-    if (argc != 4)
-    {
-        fprintf(stderr, "Incorrect number of arguments.\ndecompile [src_path] "
-                        "[dst_path]\n");
-        return EXIT_FAILURE;
-    }
-    const auto load_result = Graph_load(temp_arena, argv[2]);
-    if (!load_result.success)
-    {
-        RESULT_PRINT(load_result);
-        return EXIT_FAILURE;
-    }
-    const Graph graph = load_result.value.data;
-    const auto decompile_status = Graph_decompile(&graph, argv[3]);
-    if (!decompile_status.success)
-    {
-        STATUS_PRINT(decompile_status);
-        return EXIT_FAILURE;
-    }
-    printf("Successfully decompiled graph.\n");
-    return EXIT_SUCCESS;
-}
-
-static int invert(Arena* const perm_arena, Arena* const temp_arena,
-                  const int argc, const char* const* argv)
-{
-    (void)perm_arena;
-    if (argc != 4)
-    {
-        fprintf(stderr, "Incorrect number of arguments.\ninvert [src_path] "
-                        "[dst_path]\n");
-        return EXIT_FAILURE;
-    }
-    const auto load_result = Graph_load(temp_arena, argv[2]);
-    if (!load_result.success)
-    {
-        RESULT_PRINT(load_result);
-        return EXIT_FAILURE;
-    }
-    const Graph graph = load_result.value.data;
-    const Graph inverted = Graph_invert(&graph, temp_arena, temp_arena);
-    const auto save_status = Graph_save(&inverted, argv[3]);
+    const Graph graph = compile_result.value.data;
+    const auto save_status = Graph_save(&graph, dst_path);
     if (!save_status.success)
     {
         STATUS_PRINT(save_status);
-        return EXIT_FAILURE;
+        return false;
     }
-    printf("Successfully inverted graph.\n");
-    return EXIT_SUCCESS;
+    printf("Successfully compiled graph.\n");
+    return true;
 }
 
-static int info(Arena* const perm_arena, Arena* const temp_arena,
-                const int argc, const char* const* argv)
+static bool decompile(Arena* const perm_arena, Arena* const temp_arena,
+                      const CommandArgument* args)
 {
-    (void)perm_arena;
-    if (argc != 3)
-    {
-        fprintf(stderr, "Incorrect number of arguments.\ninfo [graph_path]\n");
-        return EXIT_FAILURE;
-    }
-    const auto load_result = Graph_load(temp_arena, argv[2]);
+    (void)temp_arena;
+    const char* const src_path = args[0].string;
+    const char* const dst_path = args[1].string;
+    const auto load_result = Graph_load(perm_arena, src_path);
     if (!load_result.success)
     {
         RESULT_PRINT(load_result);
-        return EXIT_FAILURE;
+        return false;
+    }
+    const Graph graph = load_result.value.data;
+    const auto decompile_status = Graph_decompile(&graph, dst_path);
+    if (!decompile_status.success)
+    {
+        STATUS_PRINT(decompile_status);
+        return false;
+    }
+    printf("Successfully decompiled graph.\n");
+    return true;
+}
+
+static bool invert(Arena* const perm_arena, Arena* const temp_arena,
+                   const CommandArgument* args)
+{
+    const char* const src_path = args[0].string;
+    const char* const dst_path = args[1].string;
+    const auto load_result = Graph_load(perm_arena, src_path);
+    if (!load_result.success)
+    {
+        RESULT_PRINT(load_result);
+        return false;
+    }
+    const Graph graph = load_result.value.data;
+    const Graph inverted = Graph_invert(&graph, perm_arena, temp_arena);
+    const auto save_status = Graph_save(&inverted, dst_path);
+    if (!save_status.success)
+    {
+        STATUS_PRINT(save_status);
+        return false;
+    }
+    printf("Successfully inverted graph.\n");
+    return true;
+}
+
+static bool info(Arena* const perm_arena, Arena* const temp_arena,
+                 const CommandArgument* args)
+{
+    (void)temp_arena;
+    const char* const path = args[0].string;
+    const auto load_result = Graph_load(perm_arena, path);
+    if (!load_result.success)
+    {
+        RESULT_PRINT(load_result);
+        return false;
     }
     const Graph graph = load_result.value.data;
     const GraphInfo info = Graph_getInfo(&graph);
@@ -105,153 +94,146 @@ static int info(Arena* const perm_arena, Arena* const temp_arena,
            "\nArc Count: %" GSIZE_PRINT
            "\nDensity: %f\nAverage Degree: %f\nRAM Usage: %zu bytes\nDisk "
            "Usage: %zu bytes\n",
-           argv[2], info.vertex_count, info.arc_count, info.density,
+           path, info.vertex_count, info.arc_count, info.density,
            info.average_degree, info.ram_usage, info.disk_usage);
-    return EXIT_SUCCESS;
+    return true;
 }
 
-static int random(Arena* const perm_arena, Arena* const temp_arena,
-                  const int argc, const char* const* argv)
+static bool random(Arena* const perm_arena, Arena* const temp_arena,
+                   const CommandArgument* args)
 {
-    (void)perm_arena;
-    if (argc != 5)
+    const char* const path = args[0].string;
+    const size_t n = args[1].size;
+    const double degree = args[2].float_;
+    const auto random_result =
+        Graph_randomWithDegree(perm_arena, temp_arena, n, degree);
+    if (!random_result.success)
     {
-        fprintf(stderr, "Incorrect number of arguments.\nrandom [output_path] "
-                        "[vertex_count] [target_density]\n");
-        return EXIT_FAILURE;
+        RESULT_PRINT(random_result);
+        return false;
     }
-    const auto vertex_count_result = str_to_gsize(argv[3]);
-    if (!vertex_count_result.success)
-    {
-        RESULT_PRINT(vertex_count_result);
-        return EXIT_FAILURE;
-    }
-    const gsize_t vertex_count = vertex_count_result.value.data;
-    const auto p_result = str_to_double(argv[4]);
-    if (!p_result.success)
-    {
-        RESULT_PRINT(p_result);
-        return EXIT_FAILURE;
-    }
-    const double p = p_result.value.data;
-    const Graph graph =
-        Graph_randomWithDensity(temp_arena, temp_arena, vertex_count, p);
-    const auto save_status = Graph_save(&graph, argv[2]);
+    const Graph graph = random_result.value.data;
+    const auto save_status = Graph_save(&graph, path);
     if (!save_status.success)
     {
         STATUS_PRINT(save_status);
-        return EXIT_FAILURE;
+        return false;
     }
     printf("Successfully generated random graph.\n");
-    return EXIT_SUCCESS;
+    return true;
 }
 
-static int copwin(Arena* const perm_arena, Arena* const temp_arena,
-                  const int argc, const char* const* argv)
+static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
+                   const CommandArgument* args)
 {
-    if (argc != 3)
-    {
-        fprintf(stderr,
-                "Incorrect number of arguments.\ncopwin [graph_path]\n");
-        return EXIT_FAILURE;
-    }
-    const auto load_result = Graph_load(perm_arena, argv[2]);
+    const char* const path = args[0].string;
+    const auto load_result = Graph_load(perm_arena, path);
     if (!load_result.success)
     {
         RESULT_PRINT(load_result);
-        return EXIT_FAILURE;
+        return false;
     }
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
     BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena);
     printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
            time_ns);
-    return EXIT_SUCCESS;
+    return true;
 }
 
-static int bench(Arena* const perm_arena, Arena* const temp_arena,
-                 const int argc, const char* const* argv)
+static bool bench(Arena* const perm_arena, Arena* const temp_arena,
+                  const CommandArgument* args)
 {
-    (void)argc;
-    (void)argv;
-    for (size_t i = 8; i < 16; ++i)
+    (void)args;
+    constexpr gsize_t sizes[] = {256,  384,  512,  768,  1024, 1536,
+                                 2048, 3072, 4096, 6144, 8192};
+    constexpr double degree = 16.0;
+    // Warm up the RAM and CPU (I know it sounds crazy).
+    // The OS will likely switch the process to a performance core and boost the
+    // CPU frequency. The physical memory will also be assigned in the warm up
+    // round.
+    for (size_t j = 0; j < 8; ++j)
     {
-        const size_t n = 1 << i;
-        uint64_t time_sum = 0;
+        Graph graph;
+        while (true)
+        {
+            const auto random_result =
+                Graph_randomWithDegree(perm_arena, temp_arena, 256, degree);
+            if (random_result.success)
+            {
+                graph = random_result.value.data;
+                break;
+            }
+        }
+        BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
+              temp_arena);
+        (void)time_ns;
+        (void)is_copwin;
+        Arena_clear(perm_arena);
+        Arena_clear(temp_arena);
+    }
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
+    {
+        const size_t n = sizes[i];
+        uint64_t time_average = 0;
         for (size_t j = 0; j < 8; ++j)
         {
-            const Graph graph =
-                Graph_randomWithDegree(temp_arena, temp_arena, n, 3.0);
+            Graph graph;
+            while (true)
+            {
+                const auto random_result =
+                    Graph_randomWithDegree(perm_arena, temp_arena, n, degree);
+                if (random_result.success)
+                {
+                    graph = random_result.value.data;
+                    break;
+                }
+            }
             BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
                   temp_arena);
             (void)is_copwin;
-            time_sum += time_ns;
+            time_average += time_ns / 8;
             Arena_clear(perm_arena);
             Arena_clear(temp_arena);
         }
-        const uint64_t time_average = time_sum / 8;
-        printf("n = %zu, t = %f ms\n", n, (double)time_average / 1000000);
+        const uint64_t time_us = time_average / 1000;
+        printf("n = %zu, t = %f ms\n", n, (double)time_us / 1000);
     }
-    return EXIT_SUCCESS;
-}
-
-static unsigned seed_rng(void)
-{
-    struct timespec time;
-    timespec_get(&time, TIME_UTC);
-    const unsigned seed = time.tv_sec;
-    srand(seed);
-    return seed;
+    return true;
 }
 
 static constexpr Command COMMANDS[] = {
-    COMMAND(compile), COMMAND(decompile), COMMAND(invert), COMMAND(copwin),
-    COMMAND(info),    COMMAND(random),    COMMAND(bench),
+    COMMAND(compile, "Compiles a text graph.", COMMAND_ARG(STRING, "src_path"),
+            COMMAND_ARG(STRING, "dst_path")),
+    COMMAND(decompile, "Decompiles a binary graph.",
+            COMMAND_ARG(STRING, "src_path"), COMMAND_ARG(STRING, "dst_path")),
+    COMMAND(invert, "Inverts a graph.", COMMAND_ARG(STRING, "src_path"),
+            COMMAND_ARG(STRING, "dst_path")),
+    COMMAND(copwin, "Determines if a graph is copwin.",
+            COMMAND_ARG(STRING, "graph_path")),
+    COMMAND(info, "Prints information of a graph.",
+            COMMAND_ARG(STRING, "graph_path")),
+    COMMAND(random, "Generates a random graph with a specific degree.",
+            COMMAND_ARG(STRING, "dst_path"), COMMAND_ARG(SIZE, "vertex_count"),
+            COMMAND_ARG(FLOAT, "degree")),
+    COMMAND(bench, "Benchmarks the copwin algorithm."),
 };
 
 int main(const int argc, const char* const argv[])
 {
-    if (argc < 2)
-    {
-        fprintf(stderr, "Expected command\n");
-        return EXIT_FAILURE;
-    }
-    Arena perm_arena = Arena_new();
-    Arena temp_arena = Arena_new();
-    {
-        const unsigned seed = seed_rng();
-        printf("RNG Seed: %u\n", seed);
-    }
-    bool command_found = false;
-    int exit_code = 0;
-    for (size_t i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); ++i)
-    {
-        if (strcmp(COMMANDS[i].name, argv[1]))
-        {
-            continue;
-        }
-        exit_code = COMMANDS[i].func(&perm_arena, &temp_arena, argc, argv);
-        command_found = true;
-        break;
-    }
+    Arena perm_arena = Arena_new((size_t)512 * 1024 * 1024);
+    Arena temp_arena = Arena_new((size_t)8 * 1024 * 1024 * 1024);
+    printf("RNG Seed: %u\n", Random_seedWithTime());
 
-    if (!command_found)
-    {
-        fprintf(stderr, "Unknown command: %s\n", argv[1]);
-        exit_code = EXIT_FAILURE;
-    }
+    constexpr size_t COMMAND_COUNT = sizeof(COMMANDS) / sizeof(COMMANDS[0]);
+    const int exit_code =
+        Cli_main(&perm_arena, &temp_arena, argc, argv, COMMANDS, COMMAND_COUNT);
 
-    {
-        const ArenaInfo perm_info = Arena_getInfo(&perm_arena);
-        const ArenaInfo temp_info = Arena_getInfo(&temp_arena);
-
-        printf("Memory Usage:\n\tPermanent: %zu/%zu bytes, %zu blocks\n",
-               perm_info.used, perm_info.size, perm_info.block_count);
-        printf("\tTemporary: %zu/%zu bytes, %zu blocks\n", temp_info.used,
-               temp_info.size, temp_info.block_count);
-        printf("\tTotal: %zu/%zu bytes\n", perm_info.used + temp_info.used,
-               perm_info.size + temp_info.size);
-    }
+    printf("Memory Usage:\n");
+    printf("\tPermanent: %zu/%zu bytes\n", perm_arena.used, perm_arena.size);
+    printf("\tTemporary: %zu/%zu bytes\n", temp_arena.used, temp_arena.size);
+    printf("\tTotal: %zu/%zu bytes\n", perm_arena.used + temp_arena.used,
+           perm_arena.size + temp_arena.size);
 
     Arena_free(&perm_arena);
     Arena_free(&temp_arena);
