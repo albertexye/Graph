@@ -88,7 +88,8 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
     assert(argc > 2);
     CommandArgument args[COMMAND_MAX_ARGUMENT_COUNT] = {};
     size_t args_len = 0;
-    for (; args_len < COMMAND_MAX_ARGUMENT_COUNT && args_len < (size_t)argc;
+    for (;
+         args_len < COMMAND_MAX_ARGUMENT_COUNT && args_len < (size_t)(argc - 2);
          ++args_len)
     {
         const CommandArgumentDefinition arg_def = command->args[args_len];
@@ -124,7 +125,7 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
         }
         }
     }
-    if (args_len != (size_t)argc)
+    if (args_len != (size_t)(argc - 2))
     {
         fprintf(stderr, "Too many arguments.\n");
         goto error;

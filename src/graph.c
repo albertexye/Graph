@@ -11,6 +11,9 @@
 #include "list.h"
 #include "result.h"
 
+static constexpr size_t GSIZE_MAX = (1ULL << (sizeof(gsize_t) * 8)) - 1;
+static constexpr size_t ESIZE_MAX = (1ULL << (sizeof(esize_t) * 8)) - 1;
+
 GraphLoadResult Graph_load(Arena* const arena, const char* const file_path)
 {
     FILE* const file = fopen(file_path, "rb");
@@ -337,7 +340,7 @@ GraphCompileResult Graph_compile(Arena* const perm_arena,
         }
         return STATUS_OK;
     }
-    char stack[GSIZE_MAX_DECIMAL_LEN];
+    char stack[20]; // Enough to hold UINT64_MAX
     size_t len = 0;
     gsize_t n = number;
     while (n)

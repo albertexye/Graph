@@ -1,6 +1,5 @@
+#include <inttypes.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #include "arena.h"
 #include "bench.h"
@@ -10,7 +9,7 @@
 #include "result.h"
 
 static bool compile(Arena* const perm_arena, Arena* const temp_arena,
-                    const CommandArgument* args)
+                    const CommandArgument* const args)
 {
     const char* const src_path = args[0].string;
     const char* const dst_path = args[1].string;
@@ -32,7 +31,7 @@ static bool compile(Arena* const perm_arena, Arena* const temp_arena,
 }
 
 static bool decompile(Arena* const perm_arena, Arena* const temp_arena,
-                      const CommandArgument* args)
+                      const CommandArgument* const args)
 {
     (void)temp_arena;
     const char* const src_path = args[0].string;
@@ -55,7 +54,7 @@ static bool decompile(Arena* const perm_arena, Arena* const temp_arena,
 }
 
 static bool invert(Arena* const perm_arena, Arena* const temp_arena,
-                   const CommandArgument* args)
+                   const CommandArgument* const args)
 {
     const char* const src_path = args[0].string;
     const char* const dst_path = args[1].string;
@@ -78,7 +77,7 @@ static bool invert(Arena* const perm_arena, Arena* const temp_arena,
 }
 
 static bool info(Arena* const perm_arena, Arena* const temp_arena,
-                 const CommandArgument* args)
+                 const CommandArgument* const args)
 {
     (void)temp_arena;
     const char* const path = args[0].string;
@@ -90,17 +89,16 @@ static bool info(Arena* const perm_arena, Arena* const temp_arena,
     }
     const Graph graph = load_result.value.data;
     const GraphInfo info = Graph_getInfo(&graph);
-    printf("File Name: %s\nVertex Count: %" GSIZE_PRINT
-           "\nArc Count: %" GSIZE_PRINT
+    printf("File Name: %s\nVertex Count: %" PRIuMAX "\nArc Count: %" PRIuMAX
            "\nDensity: %f\nAverage Degree: %f\nRAM Usage: %zu bytes\nDisk "
            "Usage: %zu bytes\n",
-           path, info.vertex_count, info.arc_count, info.density,
-           info.average_degree, info.ram_usage, info.disk_usage);
+           path, (uintmax_t)info.vertex_count, (uintmax_t)info.arc_count,
+           info.density, info.average_degree, info.ram_usage, info.disk_usage);
     return true;
 }
 
 static bool random(Arena* const perm_arena, Arena* const temp_arena,
-                   const CommandArgument* args)
+                   const CommandArgument* const args)
 {
     const char* const path = args[0].string;
     const size_t n = args[1].size;
@@ -124,7 +122,7 @@ static bool random(Arena* const perm_arena, Arena* const temp_arena,
 }
 
 static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
-                   const CommandArgument* args)
+                   const CommandArgument* const args)
 {
     const char* const path = args[0].string;
     const auto load_result = Graph_load(perm_arena, path);
@@ -142,7 +140,7 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
 }
 
 static bool bench(Arena* const perm_arena, Arena* const temp_arena,
-                  const CommandArgument* args)
+                  const CommandArgument* const args)
 {
     (void)args;
     constexpr gsize_t sizes[] = {256,  384,  512,  768,  1024, 1536,
@@ -197,7 +195,7 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
             Arena_clear(temp_arena);
         }
         const uint64_t time_us = time_average / 1000;
-        printf("n = %zu, t = %f ms\n", n, (double)time_us / 1000);
+        printf("n = %zu, t = %.3f ms\n", n, (double)time_us / 1000);
     }
     return true;
 }

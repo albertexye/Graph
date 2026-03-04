@@ -100,6 +100,24 @@
       "-I./include",
       "-c",
       "-o",
+      "build/debug/./src/random.o",
+      "src/random.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/random.c",
+    "output": "/home/alex/Graph/build/debug/src/random.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
       "build/debug/./src/result.o",
       "src/result.c"
     ],
