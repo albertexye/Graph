@@ -47,5 +47,3 @@
     }
 
 LIST_DEFINE(gsize_t, GsizeList);
-
-LIST_DEFINE(esize_t, EsizeList);

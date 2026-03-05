@@ -11,7 +11,6 @@
 #include "result.h"
 
 static constexpr size_t GSIZE_MAX = (1ULL << (sizeof(gsize_t) * 8)) - 1;
-static constexpr size_t ESIZE_MAX = (1ULL << (sizeof(esize_t) * 8)) - 1;
 
 GraphLoadResult Graph_load(Arena* const arena, const char* const file_path)
 {
@@ -29,7 +28,7 @@ GraphLoadResult Graph_load(Arena* const arena, const char* const file_path)
     GsizeArray* const vertices = ARENA_ALLOC(arena, GsizeArray, vertex_count);
     for (size_t i = 0; i < vertex_count; ++i)
     {
-        esize_t neighbor_count;
+        gsize_t neighbor_count;
         if (fread(&neighbor_count, sizeof(neighbor_count), 1, file) != 1 ||
             neighbor_count > vertex_count || neighbor_count == 0)
         {
@@ -73,7 +72,7 @@ Status Graph_save(const Graph* const graph, const char* const file_path)
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
         const GsizeArray vertex = graph->vertices[i];
-        const esize_t neighbor_count = vertex.size;
+        const gsize_t neighbor_count = vertex.size;
         if (fwrite(&neighbor_count, sizeof(neighbor_count), 1, file) != 1)
         {
             fclose(file);
@@ -143,7 +142,7 @@ GraphRandomResult Graph_randomWithP(Arena* const perm_arena,
     for (size_t i = 0; i < n; ++i)
     {
         const GsizeList vertex = vertices[i];
-        if (vertex.size > ESIZE_MAX)
+        if (vertex.size > GSIZE_MAX)
         {
             return (GraphRandomResult)RESULT_ERROR(
                 "arc count integer overflow");
@@ -241,7 +240,7 @@ RESULT_DEFINE(gsize_t) GraphReadNumberResult;
     return (GraphReadNumberResult)RESULT_OK(number);
 }
 
-RESULT_DEFINE(EsizeList) CountVerticesResult;
+RESULT_DEFINE(GsizeList) CountVerticesResult;
 
 /**
  * @brief Counts the number of vertices and the length of each vertex in a graph
@@ -254,14 +253,14 @@ RESULT_DEFINE(EsizeList) CountVerticesResult;
 [[nodiscard]] static CountVerticesResult Graph_countVertices(Arena* const arena,
                                                              FILE* const file)
 {
-    EsizeList vertex_sizes = EsizeList_new(arena, 64);
+    GsizeList vertex_sizes = GsizeList_new(arena, 64);
     char c;
-    esize_t vertex_size = 1;
+    gsize_t vertex_size = 1;
     while ((c = fgetc(file)) != EOF)
     {
         if (c == ',')
         {
-            if (vertex_size == ESIZE_MAX)
+            if (vertex_size == GSIZE_MAX)
             {
                 return (CountVerticesResult)RESULT_ERROR(
                     "neighbor count integer overflow");
@@ -270,7 +269,7 @@ RESULT_DEFINE(EsizeList) CountVerticesResult;
         }
         else if (c == '\n')
         {
-            EsizeList_add(&vertex_sizes, arena, vertex_size);
+            GsizeList_add(&vertex_sizes, arena, vertex_size);
             vertex_size = 1;
         }
         else if (c < '0' || c > '9')
@@ -299,7 +298,7 @@ GraphCompileResult Graph_compile(Arena* const perm_arena,
         fclose(src_file);
         return (GraphCompileResult)RESULT_CONVERT(count_vertices_result);
     }
-    const EsizeList vertex_sizes = count_vertices_result.value.data;
+    const GsizeList vertex_sizes = count_vertices_result.value.data;
     if (fseek(src_file, 0, SEEK_SET))
     {
         fclose(src_file);
@@ -431,7 +430,7 @@ static size_t Graph_getRamUsage(const gsize_t vertex_count,
 static size_t Graph_getDiskUsage(const gsize_t vertex_count,
                                  const gsize_t arc_count)
 {
-    return sizeof(gsize_t) + (size_t)vertex_count * sizeof(esize_t) +
+    return sizeof(gsize_t) + (size_t)vertex_count * sizeof(gsize_t) +
            (size_t)arc_count * sizeof(gsize_t);
 }
 
@@ -459,7 +458,7 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
 {
     // Time complexity: O(n + m)
     // Space complexity: O(n + m)
-    EsizeArray vertex_sizes = EsizeArray_new(temp_arena, graph->vertex_count);
+    GsizeArray vertex_sizes = GsizeArray_new(temp_arena, graph->vertex_count);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
         const GsizeArray original_vertex = graph->vertices[i];

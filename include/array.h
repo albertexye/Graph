@@ -21,5 +21,3 @@
     }
 
 ARRAY_DEFINE(gsize_t, GsizeArray);
-
-ARRAY_DEFINE(esize_t, EsizeArray);
