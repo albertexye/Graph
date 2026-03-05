@@ -44,29 +44,28 @@ static ssize_t Queue_pop(Queue* const queue)
 }
 
 static bool Graph_isCaptured(const gsize_t k, const gsize_t l,
-                             const gsize_t* const config,
-                             BitMap* const capture_map)
+                             const gsize_t* const config)
 {
-    // O(k + l)
     const gsize_t dimension = k + l;
-    for (size_t i = 0; i < k; ++i)
-    {
-        BitMap_set(capture_map, config[i]);
-    }
-    bool ret = true;
     for (size_t i = k; i < dimension; ++i)
     {
-        if (!BitMap_get(capture_map, config[i]))
+        bool captured = false;
+        const gsize_t robber_pos = config[i];
+        for (size_t j = 0; j < k; ++j)
         {
-            ret = false;
-            break;
+            const gsize_t cop_pos = config[j];
+            if (robber_pos == cop_pos)
+            {
+                captured = true;
+                break;
+            }
+        }
+        if (!captured)
+        {
+            return false;
         }
     }
-    for (size_t i = 0; i < k; ++i)
-    {
-        BitMap_unset(capture_map, config[i]);
-    }
-    return ret;
+    return true;
 }
 
 static ssize_t* Graph_generateIndexVector(Arena* const arena,
@@ -180,7 +179,7 @@ static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
                                   const gsize_t l, gsize_t* const i,
                                   BitMap* const cop_state,
                                   esize_t* const robber_state,
-                                  BitMap* const capture_map, Queue* const queue)
+                                  Queue* const queue)
 {
     // O(n^(k + l) * (k + l))
     const gsize_t dimension = k + l;
@@ -189,7 +188,7 @@ static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
     do
     {
         // The vast majority of configs are not captured.
-        if (__builtin_expect(Graph_isCaptured(k, l, i, capture_map), false))
+        if (__builtin_expect(Graph_isCaptured(k, l, i), false))
         {
             BitMap_set(cop_state, flat_index);
             robber_state[flat_index] = 0;
@@ -337,8 +336,6 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     // Memory: n^(k + l) * sizeof(esize_t)
     esize_t* const robber_state = ARENA_ALLOC(temp_arena, esize_t, state_size);
 
-    BitMap capture_map = BitMap_new(temp_arena, n);
-
     // Memory: (k + l) * sizeof(gsize_t)
     gsize_t* const i = ARENA_ALLOC(temp_arena, gsize_t, dimension);
     // Memory: (k + l) * sizeof(gsize_t)
@@ -357,8 +354,7 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     Queue queue = Queue_new(temp_arena);
 
     // Initialize the state space.
-    Graph_initRobberState(graph, k, l, i, &cop_state, robber_state,
-                          &capture_map, &queue);
+    Graph_initRobberState(graph, k, l, i, &cop_state, robber_state, &queue);
     // i is 0 at this point due to overflow.
     Graph_initCopState(&inverted, k, l, index_vector, robber_state, &queue,
                        robber_counter, i, j);
