@@ -147,12 +147,11 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
                   const CommandArgument* const args)
 {
     (void)args;
-    constexpr gsize_t sizes[] = {256,  384,  512,  768,  1024, 1536,
-                                 2048, 3072, 4096, 6144, 8192};
+    constexpr gsize_t sizes[] = {256, 384, 512, 768, 1024};
     constexpr double degree = 16.0;
-    constexpr gsize_t k = 1;
+    constexpr gsize_t k = 2;
     constexpr gsize_t l = 1;
-    constexpr size_t trials = 8;
+    constexpr size_t trials = 4;
     // Warm up the RAM and CPU (I know it sounds crazy).
     // The OS will likely switch the process to a performance core and boost the
     // CPU frequency. The physical memory will also be assigned in the warm up
@@ -197,7 +196,7 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
             BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
                   temp_arena, k, l);
             (void)is_copwin;
-            time_average += time_ns / 8;
+            time_average += time_ns / trials;
             Arena_clear(perm_arena);
             Arena_clear(temp_arena);
         }
@@ -228,7 +227,7 @@ static constexpr Command COMMANDS[] = {
 int main(const int argc, const char* const argv[])
 {
     Arena perm_arena = Arena_new((size_t)512 * 1024 * 1024);
-    Arena temp_arena = Arena_new((size_t)8 * 1024 * 1024 * 1024);
+    Arena temp_arena = Arena_new((size_t)12 * 1024 * 1024 * 1024);
     printf("RNG Seed: %u\n", Random_seedWithTime());
 
     constexpr size_t COMMAND_COUNT = sizeof(COMMANDS) / sizeof(COMMANDS[0]);
