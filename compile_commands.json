@@ -64,6 +64,24 @@
       "-I./include",
       "-c",
       "-o",
+      "build/debug/./src/copwin.o",
+      "src/copwin.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/copwin.c",
+    "output": "/home/alex/Graph/build/debug/src/copwin.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
       "build/debug/./src/graph.o",
       "src/graph.c"
     ],

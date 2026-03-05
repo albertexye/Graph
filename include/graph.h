@@ -117,15 +117,6 @@ Graph_compile(Arena* perm_arena, Arena* temp_arena, const char* src_path);
 
 [[nodiscard]] Status Graph_decompile(const Graph* graph, const char* dst_path);
 
-/**
- * @brief Checks if the graph is cop-win. Will modify the graph.
- *
- * @param graph The graph to check.
- * @param arena The arena allocator.
- * @return true if the graph is cop-win; false otherwise.
- */
-bool Graph_isCopwin(const Graph* graph, Arena* perm_arena, Arena* temp_arena);
-
 GraphInfo Graph_getInfo(const Graph* graph);
 
 /**

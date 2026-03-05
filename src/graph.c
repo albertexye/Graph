@@ -5,7 +5,6 @@
 
 #include "arena.h"
 #include "array.h"
-#include "bitmap.h"
 #include "config.h"
 #include "graph.h"
 #include "list.h"
@@ -399,116 +398,6 @@ Status Graph_decompile(const Graph* const graph, const char* const dst_path)
     return STATUS_OK;
 }
 
-typedef struct Configuration
-{
-    gsize_t cop, robber;
-} Configuration;
-
-LIST_DEFINE(Configuration, Queue);
-
-bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
-                    Arena* const temp_arena)
-{
-    const Graph inverted = Graph_invert(graph, perm_arena, temp_arena);
-    Arena_clear(temp_arena);
-    const size_t n = graph->vertex_count;
-    BitMap cop_state = BitMap_new(temp_arena, n * n); // c_{xy}
-    esize_t* const robber_state =
-        ARENA_ALLOC(temp_arena, esize_t, n * n); // r_{xy}
-    size_t capture_counter = n * 2;
-    Queue queue = Queue_new(temp_arena, n * 2); // r_{xy} to process
-    // Initialize robber_state
-    for (size_t i = 0; i < n; ++i)
-    {
-        // i is the cop position
-        for (size_t j = 0; j < n; ++j)
-        {
-            // j is the robber position
-            // So, r_{ij} has c_{xj} as the previous moves,
-            // where x is within N_G(i)
-            robber_state[i * n + j] = graph->vertices[j].size;
-        }
-        robber_state[i * n + i] = 0;
-        // r_{ii} is to be processed, because it's a capture config
-        Queue_add(&queue, temp_arena, (Configuration){.cop = i, .robber = i});
-    }
-    // Initialize cop_state
-    for (size_t i = 0; i < n; ++i)
-    {
-        // c_{ii} is marked as captured
-        BitMap_set(&cop_state, i * n + i);
-        const GsizeArray robber_vertex = inverted.vertices[i];
-        for (size_t j = 0; j < robber_vertex.size; ++j)
-        {
-            // r_{ij} is the previous move
-            const gsize_t prev_r_pos = robber_vertex.data[j];
-            const size_t index = i * n + prev_r_pos;
-            if (robber_state[index] == 0)
-            {
-                continue;
-            }
-            // Decrease the counter for the previous move
-            --robber_state[index];
-            // If the counter becomes 0, all of the previous move's neighbors
-            // are captured, so the previous move is also captured.
-            if (robber_state[index] == 0)
-            {
-                ++capture_counter;
-                // Add this previous move to the queue to process later.
-                Queue_add(&queue, temp_arena,
-                          (Configuration){
-                              .cop = i,
-                              .robber = prev_r_pos,
-                          });
-            }
-        }
-    }
-    while (queue.size > 0)
-    {
-        // configuration is r_{xy} that is newly captured
-        const Configuration config = Queue_pop(&queue);
-        const GsizeArray cop_vertex = inverted.vertices[config.cop];
-        // Mark its previous c_{zy} vertices as captured.
-        for (size_t i = 0; i < cop_vertex.size; ++i)
-        {
-            const gsize_t prev_c_pos = cop_vertex.data[i];
-            const size_t index = prev_c_pos * n + config.robber;
-            // Skip if already captured.
-            if (BitMap_get(&cop_state, index))
-            {
-                continue;
-            }
-            ++capture_counter;
-            BitMap_set(&cop_state, index);
-            const GsizeArray robber_vertex = inverted.vertices[config.robber];
-            // Decrease the counters for r_{za}, where a is the previous robber
-            // move.
-            for (size_t j = 0; j < robber_vertex.size; ++j)
-            {
-                const gsize_t prev_r_pos = robber_vertex.data[j];
-                const size_t index = prev_c_pos * n + prev_r_pos;
-                if (robber_state[index] == 0)
-                {
-                    continue;
-                }
-                --robber_state[index];
-                // All neighbors of r_{za} are captured, so r_{za} is also
-                // captured.
-                if (robber_state[index] == 0)
-                {
-                    ++capture_counter;
-                    Queue_add(&queue, temp_arena,
-                              (Configuration){
-                                  .cop = prev_c_pos,
-                                  .robber = prev_r_pos,
-                              });
-                }
-            }
-        }
-    }
-    return capture_counter == n * n * 2;
-}
-
 [[nodiscard]] static gsize_t Graph_countArcs(const Graph* const graph)
 {
     gsize_t count = 0;
@@ -568,6 +457,8 @@ GraphInfo Graph_getInfo(const Graph* const graph)
 Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
                    Arena* const temp_arena)
 {
+    // Time complexity: O(n + m)
+    // Space complexity: O(n + m)
     EsizeArray vertex_sizes = EsizeArray_new(temp_arena, graph->vertex_count);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {

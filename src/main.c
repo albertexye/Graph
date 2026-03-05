@@ -4,6 +4,7 @@
 #include "arena.h"
 #include "bench.h"
 #include "cli.h"
+#include "copwin.h"
 #include "graph.h"
 #include "random.h"
 #include "result.h"
@@ -125,6 +126,8 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
                    const CommandArgument* const args)
 {
     const char* const path = args[0].string;
+    const gsize_t k = args[1].size;
+    const gsize_t l = args[2].size;
     const auto load_result = Graph_load(perm_arena, path);
     if (!load_result.success)
     {
@@ -133,7 +136,8 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
     }
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
-    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena);
+    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena, k,
+          l);
     printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
            time_ns);
     return true;
@@ -146,17 +150,20 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
     constexpr gsize_t sizes[] = {256,  384,  512,  768,  1024, 1536,
                                  2048, 3072, 4096, 6144, 8192};
     constexpr double degree = 16.0;
+    constexpr gsize_t k = 1;
+    constexpr gsize_t l = 1;
+    constexpr size_t trials = 8;
     // Warm up the RAM and CPU (I know it sounds crazy).
     // The OS will likely switch the process to a performance core and boost the
     // CPU frequency. The physical memory will also be assigned in the warm up
     // round.
-    for (size_t j = 0; j < 8; ++j)
+    for (size_t j = 0; j < trials; ++j)
     {
         Graph graph;
         while (true)
         {
-            const auto random_result =
-                Graph_randomWithDegree(perm_arena, temp_arena, 256, degree);
+            const auto random_result = Graph_randomWithDegree(
+                perm_arena, temp_arena, sizes[0], degree);
             if (random_result.success)
             {
                 graph = random_result.value.data;
@@ -164,7 +171,7 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
             }
         }
         BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
-              temp_arena);
+              temp_arena, k, l);
         (void)time_ns;
         (void)is_copwin;
         Arena_clear(perm_arena);
@@ -174,7 +181,7 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
     {
         const size_t n = sizes[i];
         uint64_t time_average = 0;
-        for (size_t j = 0; j < 8; ++j)
+        for (size_t j = 0; j < trials; ++j)
         {
             Graph graph;
             while (true)
@@ -188,7 +195,7 @@ static bool bench(Arena* const perm_arena, Arena* const temp_arena,
                 }
             }
             BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
-                  temp_arena);
+                  temp_arena, k, l);
             (void)is_copwin;
             time_average += time_ns / 8;
             Arena_clear(perm_arena);
@@ -208,7 +215,8 @@ static constexpr Command COMMANDS[] = {
     COMMAND(invert, "Inverts a graph.", COMMAND_ARG(STRING, "src_path"),
             COMMAND_ARG(STRING, "dst_path")),
     COMMAND(copwin, "Determines if a graph is copwin.",
-            COMMAND_ARG(STRING, "graph_path")),
+            COMMAND_ARG(STRING, "graph_path"), COMMAND_ARG(SIZE, "k"),
+            COMMAND_ARG(SIZE, "l")),
     COMMAND(info, "Prints information of a graph.",
             COMMAND_ARG(STRING, "graph_path")),
     COMMAND(random, "Generates a random graph with a specific degree.",
@@ -227,7 +235,7 @@ int main(const int argc, const char* const argv[])
     const int exit_code =
         Cli_main(&perm_arena, &temp_arena, argc, argv, COMMANDS, COMMAND_COUNT);
 
-    printf("Memory Usage:\n");
+    printf("\nMemory Usage:\n");
     printf("\tPermanent: %zu/%zu bytes\n", perm_arena.used, perm_arena.size);
     printf("\tTemporary: %zu/%zu bytes\n", temp_arena.used, temp_arena.size);
     printf("\tTotal: %zu/%zu bytes\n", perm_arena.used + temp_arena.used,

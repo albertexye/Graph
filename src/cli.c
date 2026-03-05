@@ -96,7 +96,7 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
         switch (arg_def.type)
         {
         case COMMAND_ARGUMENT_TYPE_NONE:
-            fprintf(stderr, "Too few arguments.\n");
+            fprintf(stderr, "Too many arguments.\n");
             goto error;
         case COMMAND_ARGUMENT_TYPE_STRING:
             args[args_len] = (CommandArgument){.string = argv[args_len + 2]};
@@ -125,9 +125,10 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
         }
         }
     }
-    if (args_len != (size_t)(argc - 2))
+    if ((size_t)(argc - 2) < COMMAND_MAX_ARGUMENT_COUNT &&
+        command->args[args_len].type != COMMAND_ARGUMENT_TYPE_NONE)
     {
-        fprintf(stderr, "Too many arguments.\n");
+        fprintf(stderr, "Too few arguments.\n");
         goto error;
     }
     return command->func(perm_arena, temp_arena, args);
