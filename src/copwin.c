@@ -17,6 +17,7 @@ typedef struct Queue
 static Queue Queue_new(Arena* const arena)
 {
     const size_t cap = (arena->size - arena->used) / sizeof(ssize_t);
+    // Allocate as much as we can.
     return (Queue){
         .data = ARENA_ALLOC_ALL(arena, ssize_t),
         .size = 0,
@@ -42,26 +43,24 @@ static ssize_t Queue_pop(Queue* const queue)
 }
 
 static bool Graph_isCaptured(const gsize_t k, const gsize_t l,
-                             const gsize_t* const config)
+                             const gsize_t* const config,
+                             BitMap* const capture_map)
 {
     const gsize_t dimension = k + l;
+    for (size_t i = 0; i < k; ++i)
+    {
+        BitMap_set(capture_map, config[i]);
+    }
     for (size_t i = k; i < dimension; ++i)
     {
-        bool captured = false;
-        const gsize_t robber_pos = config[i];
-        for (size_t j = 0; j < k; ++j)
-        {
-            const gsize_t cop_pos = config[j];
-            if (robber_pos == cop_pos)
-            {
-                captured = true;
-                break;
-            }
-        }
-        if (!captured)
+        if (!BitMap_get(capture_map, config[i]))
         {
             return false;
         }
+    }
+    for (size_t i = 0; i < k; ++i)
+    {
+        BitMap_unset(capture_map, config[i]);
     }
     return true;
 }
@@ -175,7 +174,7 @@ static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
                                   const gsize_t l, gsize_t* const i,
                                   BitMap* const cop_state,
                                   esize_t* const robber_state,
-                                  Queue* const queue)
+                                  BitMap* const capture_map, Queue* const queue)
 {
     const gsize_t dimension = k + l;
     const gsize_t n = graph->vertex_count;
@@ -183,7 +182,7 @@ static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
     do
     {
         // The vast majority of configs are not captured.
-        if (__builtin_expect(Graph_isCaptured(k, l, i), false))
+        if (__builtin_expect(Graph_isCaptured(k, l, i, capture_map), false))
         {
             BitMap_set(cop_state, flat_index);
             robber_state[flat_index] = 0;
@@ -295,8 +294,11 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
                     Arena* const temp_arena, const gsize_t k, const gsize_t l)
 {
     // Space complexity: O(n^(k + l))
-    assert(k > 0 && l > 0 && k >= l);
 
+    // We assume that 0 < l <= k.
+    assert(l > 0 && k >= l);
+
+    // Invert the original graph to trace configs backwards.
     // Memory: (n + m) * sizeof(gsize_t)
     const Graph inverted = Graph_invert(graph, perm_arena, temp_arena);
     // Save a tiny bit memory used during graph inversion.
@@ -320,6 +322,8 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     // Memory: n^(k + l) * sizeof(esize_t)
     esize_t* const robber_state = ARENA_ALLOC(temp_arena, esize_t, state_size);
 
+    BitMap capture_map = BitMap_new(temp_arena, n);
+
     // Memory: (k + l) * sizeof(gsize_t)
     gsize_t* const i = ARENA_ALLOC(temp_arena, gsize_t, dimension);
     // Memory: (k + l) * sizeof(gsize_t)
@@ -337,11 +341,14 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     // No space will be left on the arena allocator after this.
     Queue queue = Queue_new(temp_arena);
 
-    Graph_initRobberState(graph, k, l, i, &cop_state, robber_state, &queue);
+    // Initialize the state space.
+    Graph_initRobberState(graph, k, l, i, &cop_state, robber_state,
+                          &capture_map, &queue);
     // i is 0 at this point due to overflow.
     Graph_initCopState(&inverted, k, l, c_states, index_vector, robber_state,
                        &queue, robber_counter, i, j);
 
+    // Mark vertices backwards.
     // Most of the time, the queue is not empty.
     while (__builtin_expect(queue.size > 0, true))
     {
@@ -349,6 +356,7 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
                    &queue, i, j, cop_counter, robber_counter);
     }
 
+    // Check if the cops have a winning strategy from ANY starting config.
     for (size_t c_flat = 0; c_flat < c_states; ++c_flat)
     {
         bool cop_wins_all = true;
