@@ -55,4 +55,8 @@ void Arena_clear(Arena* arena);
  */
 void* Arena_alloc(Arena* arena, size_t size);
 
+void* Arena_allocAll(Arena* arena);
+
 #define ARENA_ALLOC(arena, T, n) (T*)Arena_alloc((arena), sizeof(T) * (n))
+
+#define ARENA_ALLOC_ALL(arena, T) (T*)Arena_allocAll((arena))

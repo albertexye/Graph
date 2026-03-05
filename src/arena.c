@@ -48,3 +48,10 @@ void* Arena_alloc(Arena* const arena, const size_t size)
     }
     return ptr;
 }
+
+void* Arena_allocAll(Arena* const arena)
+{
+    void* const ptr = arena->memory + arena->used;
+    arena->used = arena->size;
+    return ptr;
+}

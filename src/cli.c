@@ -85,7 +85,7 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
                            const int argc, const char* const* const argv,
                            const Command* const command)
 {
-    assert(argc > 2);
+    assert(argc >= 2);
     CommandArgument args[COMMAND_MAX_ARGUMENT_COUNT] = {};
     size_t args_len = 0;
     for (;

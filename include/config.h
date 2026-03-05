@@ -11,3 +11,8 @@ typedef uint16_t gsize_t;
 /// So it must be able to hold max_degree^l.
 /// The smaller the size is, the better the performance.
 typedef uint8_t esize_t;
+
+/// ssize_t is the integer type for indexing the state space.
+/// So it must be able to hold n^(k + l).
+/// The smaller the size is, the better the performance.
+typedef uint32_t ssize_t;
