@@ -223,25 +223,27 @@ static void Graph_initCopState(const Graph* const inverted, const gsize_t k,
     for (size_t a = 0; a < old_queue_size; ++a)
     {
         Graph_decodeIndex(dimension, n, queue->data[a], i);
-        ssize_t flat_index;
+        const ssize_t c_curr_flat = queue->data[a] % index_vector[k];
+        ssize_t r_prev_flat;
         Graph_initNeighborConfig(inverted, l, i + k, j, robber_counter,
-                                 index_vector, &flat_index);
+                                 index_vector + k, &r_prev_flat);
         do
         {
             // j is the robber component of the neighbor of the robber
             // config.
-            if (robber_state[flat_index] == 0)
+            const ssize_t r_state_index = c_curr_flat + r_prev_flat;
+            if (robber_state[r_state_index] == 0)
             {
                 continue;
             }
-            --robber_state[flat_index];
+            --robber_state[r_state_index];
             // The vast majority of the time, the counter is not 0.
-            if (__builtin_expect(robber_state[flat_index] == 0, false))
+            if (__builtin_expect(robber_state[r_state_index] == 0, false))
             {
-                Queue_push(queue, flat_index);
+                Queue_push(queue, r_state_index);
             }
         } while (!Graph_incNeighborConfig(inverted, l, i + k, j, robber_counter,
-                                          index_vector + k, &flat_index));
+                                          index_vector + k, &r_prev_flat));
     }
 }
 
@@ -280,7 +282,7 @@ static void Graph_step(const Graph* const inverted, const gsize_t k,
 
         ssize_t r_prev_flat;
         Graph_initNeighborConfig(inverted, l, i + k, j + k, robber_counter,
-                                 index_vector, &r_prev_flat);
+                                 index_vector + k, &r_prev_flat);
         do
         {
             // j is the adjacent robber config.
