@@ -18,17 +18,24 @@ BitMap BitMap_new(Arena* const arena, const size_t size)
 bool BitMap_get(const BitMap* const bitmap, const size_t index)
 {
     assert(index < bitmap->size);
-    return (bitmap->data[index / 8]) & (1 << (index & 7));
+    const uint8_t mask = 1 << (index & 7);
+    const size_t byte_index = index / 8;
+    const uint8_t byte = bitmap->data[byte_index];
+    return byte & mask;
 }
 
 void BitMap_set(BitMap* const bitmap, const size_t index)
 {
     assert(index < bitmap->size);
-    bitmap->data[index / 8] |= 1 << (index & 7);
+    const uint8_t mask = 1 << (index & 7);
+    const size_t byte_index = index / 8;
+    bitmap->data[byte_index] |= mask;
 }
 
 void BitMap_unset(BitMap* const bitmap, const size_t index)
 {
     assert(index < bitmap->size);
-    bitmap->data[index / 8] &= ~(1 << (index & 7));
+    const uint8_t mask = ~(1 << (index & 7));
+    const size_t byte_index = index / 8;
+    bitmap->data[byte_index] &= mask;
 }

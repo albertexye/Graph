@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 /// gsize_t is the integer type of the graph.
@@ -16,3 +17,6 @@ typedef uint8_t esize_t;
 /// So it must be able to hold n^(k + l).
 /// The smaller the size is, the better the performance.
 typedef uint32_t ssize_t;
+
+constexpr size_t THREAD_COUNT = 10;
+static_assert(THREAD_COUNT != 0);
