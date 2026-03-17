@@ -448,10 +448,17 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
 
     // Mark vertices backwards.
     // Most of the time, the queue is not empty.
+    ssize_t capture_counter = 0;
     while (__builtin_expect(queue.size > 0, true))
     {
         Graph_step(&inverted, k, l, c_states, index_vector, &cop_state,
                    robber_state, &queue);
+        ++capture_counter;
+        if ((capture_counter & 0b11111111111111111111) == 0)
+        {
+            printf("%u/%u, %u%%\n", capture_counter, state_size,
+                   capture_counter * 100 / state_size);
+        }
     }
 
     // Check if the cops have a winning strategy from ANY starting config.

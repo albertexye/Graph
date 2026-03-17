@@ -6,6 +6,7 @@
 #include "cli.h"
 #include "copwin.h"
 #include "graph.h"
+#include "image.h"
 #include "random.h"
 #include "result.h"
 
@@ -122,6 +123,37 @@ static bool random(Arena* const perm_arena, Arena* const temp_arena,
     return true;
 }
 
+static bool image(Arena* const perm_arena, Arena* const temp_arena,
+                  const CommandArgument* const args)
+{
+    const char* const src_path = args[0].string;
+    const char* const dst_path = args[1].string;
+    const size_t n = args[2].size;
+    const auto open_result = Image_read(perm_arena, src_path);
+    if (!open_result.success)
+    {
+        RESULT_PRINT(open_result);
+        return false;
+    }
+    const Image image = open_result.value.data;
+    const auto convert_result =
+        Image_toGraph(perm_arena, temp_arena, &image, n);
+    if (!convert_result.success)
+    {
+        RESULT_PRINT(convert_result);
+        return false;
+    }
+    const Graph graph = convert_result.value.data;
+    const auto save_status = Graph_save(&graph, dst_path);
+    if (!save_status.success)
+    {
+        STATUS_PRINT(save_status);
+        return false;
+    }
+    printf("Successfully converted adjacency matrix image to graph.\n");
+    return true;
+}
+
 static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
                    const CommandArgument* const args)
 {
@@ -143,69 +175,6 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
     return true;
 }
 
-static bool bench(Arena* const perm_arena, Arena* const temp_arena,
-                  const CommandArgument* const args)
-{
-    (void)args;
-    constexpr gsize_t sizes[] = {256, 384, 512, 768, 1024};
-    constexpr double degree = 16.0;
-    constexpr gsize_t k = 2;
-    constexpr gsize_t l = 1;
-    constexpr size_t trials = 4;
-    // Warm up the RAM and CPU (I know it sounds crazy).
-    // The OS will likely switch the process to a performance core and boost the
-    // CPU frequency. The physical memory will also be assigned in the warm up
-    // round.
-    for (size_t j = 0; j < trials; ++j)
-    {
-        Graph graph;
-        while (true)
-        {
-            const auto random_result = Graph_randomWithDegree(
-                perm_arena, temp_arena, sizes[0], degree);
-            if (random_result.success)
-            {
-                graph = random_result.value.data;
-                break;
-            }
-        }
-        BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
-              temp_arena, k, l);
-        (void)time_ns;
-        (void)is_copwin;
-        Arena_clear(perm_arena);
-        Arena_clear(temp_arena);
-    }
-    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
-    {
-        const size_t n = sizes[i];
-        uint64_t time_average = 0;
-        for (size_t j = 0; j < trials; ++j)
-        {
-            Graph graph;
-            while (true)
-            {
-                const auto random_result =
-                    Graph_randomWithDegree(perm_arena, temp_arena, n, degree);
-                if (random_result.success)
-                {
-                    graph = random_result.value.data;
-                    break;
-                }
-            }
-            BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena,
-                  temp_arena, k, l);
-            (void)is_copwin;
-            time_average += time_ns / trials;
-            Arena_clear(perm_arena);
-            Arena_clear(temp_arena);
-        }
-        const uint64_t time_us = time_average / 1000;
-        printf("n = %zu, t = %.3f ms\n", n, (double)time_us / 1000);
-    }
-    return true;
-}
-
 static constexpr Command COMMANDS[] = {
     COMMAND(compile, "Compiles a text graph.", COMMAND_ARG(STRING, "src_path"),
             COMMAND_ARG(STRING, "dst_path")),
@@ -213,6 +182,9 @@ static constexpr Command COMMANDS[] = {
             COMMAND_ARG(STRING, "src_path"), COMMAND_ARG(STRING, "dst_path")),
     COMMAND(invert, "Inverts a graph.", COMMAND_ARG(STRING, "src_path"),
             COMMAND_ARG(STRING, "dst_path")),
+    COMMAND(image, "Converts an adjacency matrix image to a binary graph.",
+            COMMAND_ARG(STRING, "src_path"), COMMAND_ARG(STRING, "dst_path"),
+            COMMAND_ARG(SIZE, "n")),
     COMMAND(copwin, "Determines if a graph is copwin.",
             COMMAND_ARG(STRING, "graph_path"), COMMAND_ARG(SIZE, "k"),
             COMMAND_ARG(SIZE, "l")),
@@ -221,7 +193,6 @@ static constexpr Command COMMANDS[] = {
     COMMAND(random, "Generates a random graph with a specific degree.",
             COMMAND_ARG(STRING, "dst_path"), COMMAND_ARG(SIZE, "vertex_count"),
             COMMAND_ARG(FLOAT, "degree")),
-    COMMAND(bench, "Benchmarks the copwin algorithm."),
 };
 
 int main(const int argc, const char* const argv[])
