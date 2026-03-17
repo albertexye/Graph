@@ -158,8 +158,6 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
                    const CommandArgument* const args)
 {
     const char* const path = args[0].string;
-    const gsize_t k = args[1].size;
-    const gsize_t l = args[2].size;
     const auto load_result = Graph_load(perm_arena, path);
     if (!load_result.success)
     {
@@ -168,8 +166,7 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
     }
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
-    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena, k,
-          l);
+    BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena);
     printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
            time_ns);
     return true;
@@ -186,8 +183,7 @@ static constexpr Command COMMANDS[] = {
             COMMAND_ARG(STRING, "src_path"), COMMAND_ARG(STRING, "dst_path"),
             COMMAND_ARG(SIZE, "n")),
     COMMAND(copwin, "Determines if a graph is copwin.",
-            COMMAND_ARG(STRING, "graph_path"), COMMAND_ARG(SIZE, "k"),
-            COMMAND_ARG(SIZE, "l")),
+            COMMAND_ARG(STRING, "graph_path")),
     COMMAND(info, "Prints information of a graph.",
             COMMAND_ARG(STRING, "graph_path")),
     COMMAND(random, "Generates a random graph with a specific degree.",

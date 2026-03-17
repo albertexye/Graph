@@ -3,12 +3,12 @@ set -euo pipefail
 
 if [[ "$1" == "debug" ]]; then
     echo "--- Compiling Project ---"
-    make debug
+    make debug -j
     echo "--- Running Project ---"
     ./build/debug/main "${@:2}"
 elif [[ "$1" == "release" ]]; then
     echo "--- Compiling Project ---"
-    make release
+    make release -j
     echo "--- Running Project ---"
     ./build/release/main "${@:2}"
 elif [[ "$1" == "clean" ]]; then

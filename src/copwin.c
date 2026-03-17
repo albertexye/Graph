@@ -10,6 +10,8 @@
 #include "config.h"
 #include "copwin.h"
 
+constexpr gsize_t DIMENSION = K + L;
+
 typedef struct Queue
 {
     ssize_t* data;
@@ -45,15 +47,13 @@ static ssize_t Queue_pop(Queue* const queue)
     return queue->data[--queue->size];
 }
 
-static bool Graph_isCaptured(const gsize_t k, const gsize_t l,
-                             const gsize_t* const config)
+static bool Graph_isCaptured(const gsize_t* const config)
 {
-    const gsize_t dimension = k + l;
-    for (size_t i = k; i < dimension; ++i)
+    for (size_t i = K; i < DIMENSION; ++i)
     {
         bool captured = false;
         const gsize_t robber_pos = config[i];
-        for (size_t j = 0; j < k; ++j)
+        for (size_t j = 0; j < K; ++j)
         {
             const gsize_t cop_pos = config[j];
             if (robber_pos == cop_pos)
@@ -70,14 +70,12 @@ static bool Graph_isCaptured(const gsize_t k, const gsize_t l,
     return true;
 }
 
-static ssize_t* Graph_generateIndexVector(Arena* const arena,
-                                          const gsize_t dimension,
-                                          const gsize_t n)
+static ssize_t* Graph_generateIndexVector(Arena* const arena, const gsize_t n)
 {
     // O(k + l)
-    ssize_t* const index_vector = ARENA_ALLOC(arena, ssize_t, dimension);
+    ssize_t* const index_vector = ARENA_ALLOC(arena, ssize_t, DIMENSION);
     ssize_t power = 1;
-    for (size_t i = 0; i < dimension; ++i)
+    for (size_t i = 0; i < DIMENSION; ++i)
     {
         index_vector[i] = power;
         power *= (ssize_t)n;
@@ -85,11 +83,11 @@ static ssize_t* Graph_generateIndexVector(Arena* const arena,
     return index_vector;
 }
 
-static void Graph_decodeIndex(const gsize_t dimension, const gsize_t n,
-                              ssize_t flat_index, gsize_t* const config)
+static void Graph_decodeIndex(const gsize_t n, ssize_t flat_index,
+                              gsize_t* const config)
 {
     // O(k + l)
-    for (size_t i = 0; i < dimension; ++i)
+    for (size_t i = 0; i < DIMENSION; ++i)
     {
         config[i] = (gsize_t)(flat_index % n);
         flat_index /= n;
@@ -113,10 +111,9 @@ static ssize_t Graph_power(const gsize_t n, gsize_t p)
     return ret;
 }
 
-static void Graph_incConfig(const gsize_t dimension, const gsize_t base,
-                            gsize_t* const config)
+static void Graph_incConfig(const gsize_t base, gsize_t* const config)
 {
-    for (size_t i = 0; i < dimension; ++i)
+    for (size_t i = 0; i < DIMENSION; ++i)
     {
         ++config[i];
         // Carrying is very uncommon in general.
@@ -179,8 +176,6 @@ static bool Graph_incNeighborConfig(
 typedef struct GraphInitRobberStateData
 {
     const Graph* graph;
-    gsize_t k;
-    gsize_t l;
     ssize_t start_flat;
     ssize_t end_flat;
     BitMap* cop_state;
@@ -188,22 +183,19 @@ typedef struct GraphInitRobberStateData
     Queue* queue;
 } GraphInitRobberStateData;
 
-static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
-                                  const gsize_t l, const ssize_t start_flat,
-                                  const ssize_t end_flat,
-                                  BitMap* const cop_state,
-                                  esize_t* const robber_state,
-                                  Queue* const queue)
+static void
+Graph_initRobberState(const Graph* const graph, const ssize_t start_flat,
+                      const ssize_t end_flat, BitMap* const cop_state,
+                      esize_t* const robber_state, Queue* const queue)
 {
     // O(n^(k + l) * (k + l))
-    const gsize_t dimension = k + l;
     const gsize_t n = graph->vertex_count;
-    gsize_t i[dimension];
-    Graph_decodeIndex(dimension, n, start_flat, i);
+    gsize_t i[DIMENSION];
+    Graph_decodeIndex(n, start_flat, i);
     for (ssize_t flat_index = start_flat; flat_index < end_flat; ++flat_index)
     {
         // The vast majority of configs are not captured.
-        if (__builtin_expect(Graph_isCaptured(k, l, i), false))
+        if (__builtin_expect(Graph_isCaptured(i), false))
         {
             BitMap_set(cop_state, flat_index);
             robber_state[flat_index] = 0;
@@ -212,28 +204,27 @@ static void Graph_initRobberState(const Graph* const graph, const gsize_t k,
         else
         {
             esize_t robber_possible_moves = 1;
-            for (size_t j = k; j < dimension; ++j)
+            for (size_t j = K; j < DIMENSION; ++j)
             {
                 robber_possible_moves *= (esize_t)graph->vertices[i[j]].size;
             }
             robber_state[flat_index] = robber_possible_moves;
         }
-        Graph_incConfig(dimension, n, i);
+        Graph_incConfig(n, i);
     }
 }
 
 static int Graph_initRobberStateThread(void* const data)
 {
     const GraphInitRobberStateData* const init_data = data;
-    Graph_initRobberState(init_data->graph, init_data->k, init_data->l,
-                          init_data->start_flat, init_data->end_flat,
-                          init_data->cop_state, init_data->robber_state,
-                          init_data->queue);
+    Graph_initRobberState(init_data->graph, init_data->start_flat,
+                          init_data->end_flat, init_data->cop_state,
+                          init_data->robber_state, init_data->queue);
     return EXIT_SUCCESS;
 }
 
-static void Graph_initRobberStateRun(const Graph* const graph, const gsize_t k,
-                                     const gsize_t l, const ssize_t state_size,
+static void Graph_initRobberStateRun(const Graph* const graph,
+                                     const ssize_t state_size,
                                      BitMap* const cop_state,
                                      esize_t* const robber_state,
                                      Queue* const queue)
@@ -246,8 +237,6 @@ static void Graph_initRobberStateRun(const Graph* const graph, const gsize_t k,
     {
         thread_data[i] = (GraphInitRobberStateData){
             .graph = graph,
-            .k = k,
-            .l = l,
             .start_flat = start_flat,
             .end_flat = start_flat + step,
             .cop_state = cop_state,
@@ -261,7 +250,7 @@ static void Graph_initRobberStateRun(const Graph* const graph, const gsize_t k,
             exit(EXIT_FAILURE);
         }
     }
-    Graph_initRobberState(graph, k, l, start_flat, state_size, cop_state,
+    Graph_initRobberState(graph, start_flat, state_size, cop_state,
                           robber_state, queue);
     for (size_t i = 0; i < THREAD_COUNT - 1; ++i)
     {
@@ -269,28 +258,26 @@ static void Graph_initRobberStateRun(const Graph* const graph, const gsize_t k,
     }
 }
 
-static void Graph_initCopState(const Graph* const inverted, const gsize_t k,
-                               const gsize_t l,
+static void Graph_initCopState(const Graph* const inverted,
                                const ssize_t* const index_vector,
                                esize_t* const robber_state, Queue* const queue)
 {
     // O(n^k * k^l * (k + l + max_degree^l * l))
     const gsize_t n = inverted->vertex_count;
-    const gsize_t dimension = k + l;
     // The queue contains all capture configs at this point,
     // so we don't need to check again.
     const size_t old_queue_size = queue->size;
 
-    gsize_t i[dimension];
-    gsize_t j[dimension];
-    gsize_t robber_counter[l];
+    gsize_t i[DIMENSION];
+    gsize_t j[DIMENSION];
+    gsize_t robber_counter[L];
     for (size_t a = 0; a < old_queue_size; ++a)
     {
-        Graph_decodeIndex(dimension, n, queue->data[a], i);
-        const ssize_t c_curr_flat = queue->data[a] % index_vector[k];
+        Graph_decodeIndex(n, queue->data[a], i);
+        const ssize_t c_curr_flat = queue->data[a] % index_vector[K];
         ssize_t r_prev_flat;
-        Graph_initNeighborConfig(inverted, l, i + k, j, robber_counter,
-                                 index_vector + k, &r_prev_flat);
+        Graph_initNeighborConfig(inverted, L, i + K, j, robber_counter,
+                                 index_vector + K, &r_prev_flat);
         do
         {
             // j is the robber component of the neighbor of the robber
@@ -306,36 +293,34 @@ static void Graph_initCopState(const Graph* const inverted, const gsize_t k,
             {
                 Queue_push(queue, r_state_index);
             }
-        } while (!Graph_incNeighborConfig(inverted, l, i + k, j, robber_counter,
-                                          index_vector + k, &r_prev_flat));
+        } while (!Graph_incNeighborConfig(inverted, L, i + K, j, robber_counter,
+                                          index_vector + K, &r_prev_flat));
     }
 }
 
-static void Graph_step(const Graph* const inverted, const gsize_t k,
-                       const gsize_t l, const ssize_t c_states,
+static void Graph_step(const Graph* const inverted, const ssize_t c_states,
                        const ssize_t* const index_vector,
                        BitMap* const cop_state, esize_t* const robber_state,
                        Queue* const queue)
 {
     const gsize_t n = inverted->vertex_count;
-    const gsize_t dimension = k + l;
     const ssize_t curr_flat = Queue_pop(queue);
 
-    gsize_t i[dimension];
-    gsize_t j[dimension];
+    gsize_t i[DIMENSION];
+    gsize_t j[DIMENSION];
 
-    Graph_decodeIndex(dimension, n, curr_flat, i);
+    Graph_decodeIndex(n, curr_flat, i);
 
     const ssize_t c_curr_flat = curr_flat % c_states;
     const ssize_t r_curr_flat = curr_flat - c_curr_flat;
 
-    gsize_t cop_counter[k];
-    gsize_t robber_counter[l];
+    gsize_t cop_counter[K];
+    gsize_t robber_counter[L];
 
     // i is r_{xy} that is newly captured.
     // Iterate through adjacent cop moves.
     ssize_t c_prev_flat;
-    Graph_initNeighborConfig(inverted, k, i, j, cop_counter, index_vector,
+    Graph_initNeighborConfig(inverted, K, i, j, cop_counter, index_vector,
                              &c_prev_flat);
     do
     {
@@ -350,8 +335,8 @@ static void Graph_step(const Graph* const inverted, const gsize_t k,
         BitMap_set(cop_state, c_state_index);
 
         ssize_t r_prev_flat;
-        Graph_initNeighborConfig(inverted, l, i + k, j + k, robber_counter,
-                                 index_vector + k, &r_prev_flat);
+        Graph_initNeighborConfig(inverted, L, i + K, j + K, robber_counter,
+                                 index_vector + K, &r_prev_flat);
         do
         {
             // j is the adjacent robber config.
@@ -366,10 +351,10 @@ static void Graph_step(const Graph* const inverted, const gsize_t k,
             {
                 Queue_push(queue, r_state_index);
             }
-        } while (!Graph_incNeighborConfig(inverted, l, i + k, j + k,
-                                          robber_counter, index_vector + k,
+        } while (!Graph_incNeighborConfig(inverted, L, i + K, j + K,
+                                          robber_counter, index_vector + K,
                                           &r_prev_flat));
-    } while (!Graph_incNeighborConfig(inverted, k, i, j, cop_counter,
+    } while (!Graph_incNeighborConfig(inverted, K, i, j, cop_counter,
                                       index_vector, &c_prev_flat));
 }
 
@@ -401,12 +386,9 @@ bool Graph_scanStates(const ssize_t c_states, const ssize_t r_states,
 }
 
 bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
-                    Arena* const temp_arena, const gsize_t k, const gsize_t l)
+                    Arena* const temp_arena)
 {
     // Space complexity: O(n^(k + l))
-
-    // We assume that 0 < l <= k.
-    assert(l > 0 && k >= l);
 
     // Invert the original graph to trace configs backwards.
     // Memory: (n + m) * sizeof(gsize_t)
@@ -415,15 +397,14 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     Arena_clear(temp_arena);
 
     const gsize_t n = graph->vertex_count;
-    const gsize_t dimension = k + l;
-    const ssize_t c_states = Graph_power(n, k);
-    const ssize_t r_states = Graph_power(n, l);
+    const ssize_t c_states = Graph_power(n, K);
+    const ssize_t r_states = Graph_power(n, L);
     const ssize_t state_size = c_states * r_states;
 
     // Index vector generation.
     // Memory: (k + l) * sizeof(size_t)
     const ssize_t* const index_vector =
-        Graph_generateIndexVector(temp_arena, dimension, n);
+        Graph_generateIndexVector(temp_arena, n);
     // Whether each cop config is copwin.
     // Memory: n^(k + l) / 8
     BitMap cop_state = BitMap_new(temp_arena, state_size);
@@ -441,18 +422,18 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
     Queue queue = Queue_new(temp_arena);
 
     // Initialize the state space.
-    Graph_initRobberStateRun(graph, k, l, state_size, &cop_state, robber_state,
+    Graph_initRobberStateRun(graph, state_size, &cop_state, robber_state,
                              &queue);
     // i is 0 at this point due to overflow.
-    Graph_initCopState(&inverted, k, l, index_vector, robber_state, &queue);
+    Graph_initCopState(&inverted, index_vector, robber_state, &queue);
 
     // Mark vertices backwards.
     // Most of the time, the queue is not empty.
     ssize_t capture_counter = 0;
     while (__builtin_expect(queue.size > 0, true))
     {
-        Graph_step(&inverted, k, l, c_states, index_vector, &cop_state,
-                   robber_state, &queue);
+        Graph_step(&inverted, c_states, index_vector, &cop_state, robber_state,
+                   &queue);
         ++capture_counter;
         if ((capture_counter & 0b11111111111111111111) == 0)
         {

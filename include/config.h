@@ -20,3 +20,7 @@ typedef uint32_t ssize_t;
 
 constexpr size_t THREAD_COUNT = 10;
 static_assert(THREAD_COUNT != 0);
+
+constexpr gsize_t K = 4;
+constexpr gsize_t L = 1;
+static_assert(L > 0 && K >= L);
