@@ -438,7 +438,7 @@ bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
         if ((capture_counter & 0b11111111111111111111) == 0)
         {
             printf("%u/%u, %u%%\n", capture_counter, state_size,
-                   capture_counter * 100 / state_size);
+                   capture_counter / (state_size / 100));
         }
     }
 

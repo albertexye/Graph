@@ -167,8 +167,9 @@ static bool copwin(Arena* const perm_arena, Arena* const temp_arena,
     Graph graph = load_result.value.data;
     printf("Graph opened\n");
     BENCH(time_ns, is_copwin, Graph_isCopwin, &graph, perm_arena, temp_arena);
-    printf("The graph is cop-win: %d\nTime spent: %lu ns\n", is_copwin,
-           time_ns);
+    printf(
+        "The graph is %d-cop-win against %d robbers: %d\nTime spent: %lu ns\n",
+        K, L, is_copwin, time_ns);
     return true;
 }
 
