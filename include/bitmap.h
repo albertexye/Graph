@@ -1,9 +1,11 @@
 #pragma once
 
-#include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "arena.h"
+#include "config.h"
+#include "result.h"
 
 /**
  * @class BitMap
@@ -12,12 +14,10 @@
 typedef struct BitMap
 {
     uint8_t* data;
-#ifdef DEBUG
     /**
      * @brief The number of boolean values the bitmap can store.
      */
-    size_t size;
-#endif
+    ssize_t size;
 } BitMap;
 
 /**
@@ -29,7 +29,7 @@ typedef struct BitMap
  *
  * The allocated memory will be `size / 8` rounded up to a multiple of 8.
  */
-BitMap BitMap_new(Arena* arena, size_t size);
+[[nodiscard]] BitMap BitMap_new(Arena* arena, ssize_t size);
 
 /**
  * @brief Gets the value at index.
@@ -38,7 +38,7 @@ BitMap BitMap_new(Arena* arena, size_t size);
  * @param index The index of the boolean value to get.
  * @return The value of the boolean value.
  */
-bool BitMap_get(const BitMap* bitmap, size_t index);
+[[nodiscard]] bool BitMap_get(const BitMap* bitmap, ssize_t index);
 
 /**
  * @brief Sets the value at index to true.
@@ -46,7 +46,7 @@ bool BitMap_get(const BitMap* bitmap, size_t index);
  * @param bitmap The bitmap object.
  * @param index The index of the element.
  */
-void BitMap_set(BitMap* bitmap, size_t index);
+void BitMap_set(BitMap* bitmap, ssize_t index);
 
 /**
  * @brief Sets the value at index to false.
@@ -54,4 +54,10 @@ void BitMap_set(BitMap* bitmap, size_t index);
  * @param bitmap The bitmap object.
  * @param index The index of the element.
  */
-void BitMap_unset(BitMap* bitmap, size_t index);
+void BitMap_unset(BitMap* bitmap, ssize_t index);
+
+[[nodiscard]] Status BitMap_dump(const BitMap* bitmap, FILE* file);
+
+RESULT_DEFINE(BitMap) BitMapLoadResult;
+
+[[nodiscard]] BitMapLoadResult BitMap_load(Arena* arena, FILE* file);

@@ -1,45 +1,10 @@
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "arena.h"
-#include "array.h"
+#include "file.h"
 #include "image.h"
+#include "matrix.h"
 #include "result.h"
-
-#define FWRITE(file, data, error)                                              \
-    if (fwrite(&(data), sizeof(data), 1, (file)) != 1)                         \
-    {                                                                          \
-        goto error;                                                            \
-    }
-
-#define FPUTC(file, c, error)                                                  \
-    if (fputc((c), (file)) == EOF)                                             \
-    {                                                                          \
-        goto error;                                                            \
-    }
-
-#define FREAD(file, data, error)                                               \
-    if (fread(&(data), sizeof(data), 1, (file)) != 1)                          \
-    {                                                                          \
-        goto error;                                                            \
-    }
-
-#define FGETC(file, c, error)                                                  \
-    char c;                                                                    \
-    {                                                                          \
-        const int ch = fgetc(file);                                            \
-        if (ch == EOF)                                                         \
-        {                                                                      \
-            goto error;                                                        \
-        }                                                                      \
-        c = ch;                                                                \
-    }
-
-#define FSEEK(file, off, whence, error)                                        \
-    if (fseek((file), (off), (whence)) != 0)                                   \
-    {                                                                          \
-        goto error;                                                            \
-    }
 
 Image Image_new(Arena* const arena, const size_t width, const size_t height)
 {
@@ -103,13 +68,8 @@ file_error:
     return STATUS_ERROR("failed to read image file");
 }
 
-ImageReadResult Image_read(Arena* const arena, const char* const file_path)
+ImageReadResult Image_load(Arena* const arena, FILE* const file)
 {
-    FILE* const file = fopen(file_path, "rb");
-    if (file == nullptr)
-    {
-        return (ImageReadResult)RESULT_ERROR("failed to open image file");
-    }
     size_t width, height;
     const auto header_status = Image_readHeader(file, &width, &height);
     if (!header_status.success)
@@ -143,14 +103,8 @@ file_error:
     return (ImageReadResult)RESULT_ERROR("failed to read image file");
 }
 
-Status Image_save(const Image* const image, const char* const file_path)
+Status Image_dump(const Image* const image, FILE* const file)
 {
-    FILE* const file = fopen(file_path, "wb");
-    if (file == nullptr)
-    {
-        return STATUS_ERROR("failed to open image file");
-    }
-
     constexpr uint16_t file_signature = 0x4D42;
     const uint32_t width = image->width;
     const uint32_t height = image->height;
@@ -215,14 +169,13 @@ Pixel Image_get(const Image* const image, const size_t x, const size_t y)
     return image->pixels[y * image->width + x];
 }
 
-ImageToGraphResult Image_toGraph(Arena* const perm_arena,
-                                 Arena* const temp_arena,
-                                 const Image* const image, const gsize_t n)
+Matrix Image_toMatrix(Arena* const arena, const Image* const image,
+                      const gsize_t n)
 {
     const double square_width =
         (double)(image->width < image->height ? image->width : image->height) /
         (double)n;
-    gsize_t* const vertex_sizes = ARENA_ALLOC(temp_arena, gsize_t, n);
+    Matrix matrix = Matrix_new(arena, n);
     for (size_t i = 0; i < n; ++i)
     {
         const size_t y = (size_t)(square_width * ((double)i + 0.5));
@@ -231,39 +184,11 @@ ImageToGraphResult Image_toGraph(Arena* const perm_arena,
             const size_t x = (size_t)(square_width * ((double)j + 0.5));
             const Pixel pixel = Image_get(image, x, y);
             const bool value = pixel.a != 0;
-            if (!value)
+            if (value)
             {
-                continue;
+                Matrix_set(&matrix, j, i);
             }
-            // An arc from i to j
-            ++vertex_sizes[i];
         }
     }
-    GsizeArray* const vertices = ARENA_ALLOC(perm_arena, GsizeArray, n);
-    for (size_t i = 0; i < n; ++i)
-    {
-        vertices[i] = GsizeArray_new(perm_arena, vertex_sizes[i]);
-    }
-    for (size_t i = 0; i < n; ++i)
-    {
-        const size_t y = (size_t)(square_width * ((double)i + 0.5));
-        for (size_t j = 0; j < n; ++j)
-        {
-            const size_t x = (size_t)(square_width * ((double)j + 0.5));
-            const Pixel pixel = Image_get(image, x, y);
-            const bool value = pixel.a != 0;
-            if (!value)
-            {
-                continue;
-            }
-            // An arc from i to j
-            --vertex_sizes[i];
-            vertices[i].data[vertex_sizes[i]] = (gsize_t)j;
-        }
-    }
-    const Graph graph = {
-        .vertices = vertices,
-        .vertex_count = n,
-    };
-    return (ImageToGraphResult)RESULT_OK(graph);
+    return matrix;
 }

@@ -3,19 +3,20 @@
 
 #include "arena.h"
 #include "bitmap.h"
+#include "file.h"
+#include "result.h"
 
-BitMap BitMap_new(Arena* const arena, const size_t size)
+BitMap BitMap_new(Arena* const arena, const ssize_t size)
 {
-    const size_t actual_size = (size + 7) / 8;
+    const ssize_t actual_size = (size + 7) / 8;
     uint8_t* const memory = ARENA_ALLOC(arena, uint8_t, actual_size);
-    return (BitMap){.data = memory,
-#ifdef DEBUG
-                    .size = size
-#endif
+    return (BitMap){
+        .data = memory,
+        .size = size,
     };
 }
 
-bool BitMap_get(const BitMap* const bitmap, const size_t index)
+bool BitMap_get(const BitMap* const bitmap, const ssize_t index)
 {
     assert(index < bitmap->size);
     const uint8_t mask = 1 << (index & 7);
@@ -24,7 +25,7 @@ bool BitMap_get(const BitMap* const bitmap, const size_t index)
     return byte & mask;
 }
 
-void BitMap_set(BitMap* const bitmap, const size_t index)
+void BitMap_set(BitMap* const bitmap, const ssize_t index)
 {
     assert(index < bitmap->size);
     const uint8_t mask = 1 << (index & 7);
@@ -32,10 +33,36 @@ void BitMap_set(BitMap* const bitmap, const size_t index)
     bitmap->data[byte_index] |= mask;
 }
 
-void BitMap_unset(BitMap* const bitmap, const size_t index)
+void BitMap_unset(BitMap* const bitmap, const ssize_t index)
 {
     assert(index < bitmap->size);
     const uint8_t mask = ~(1 << (index & 7));
     const size_t byte_index = index / 8;
     bitmap->data[byte_index] &= mask;
+}
+
+Status BitMap_dump(const BitMap* const bitmap, FILE* const file)
+{
+    const ssize_t actual_size = (bitmap->size + 7) / 8;
+    FWRITE(file, bitmap->size, error);
+    FWRITE_N(file, bitmap->data, actual_size, error);
+    return STATUS_OK;
+error:
+    return STATUS_ERROR("failed to write bitmap to file");
+}
+
+BitMapLoadResult BitMap_load(Arena* const arena, FILE* const file)
+{
+    ssize_t size;
+    FREAD(file, size, error);
+    const ssize_t actual_size = (size + 7) / 8;
+    uint8_t* const data = ARENA_ALLOC(arena, uint8_t, actual_size);
+    FREAD_N(file, data, actual_size, error);
+    const BitMap bitmap = {
+        .data = data,
+        .size = size,
+    };
+    return (BitMapLoadResult)RESULT_OK(bitmap);
+error:
+    return (BitMapLoadResult)RESULT_ERROR("failed to load bitmap from file");
 }

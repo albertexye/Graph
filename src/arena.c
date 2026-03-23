@@ -43,15 +43,8 @@ void* Arena_alloc(Arena* const arena, const size_t size)
     arena->used = Arena_alignOffset(arena->used + size);
     if (arena->used > arena->size)
     {
-        perror("Arena Out of Memory");
+        fprintf(stderr, "Arena Out of Memory.\n");
         exit(EXIT_FAILURE);
     }
-    return ptr;
-}
-
-void* Arena_allocAll(Arena* const arena)
-{
-    void* const ptr = arena->memory + arena->used;
-    arena->used = arena->size;
     return ptr;
 }

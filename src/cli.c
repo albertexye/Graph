@@ -76,6 +76,12 @@ static void Cli_printCommandHelp(const Command* const command)
         case COMMAND_ARGUMENT_TYPE_FLOAT:
             printf("float");
             break;
+        case COMMAND_ARGUMENT_TYPE_FILE_READ:
+            printf("read-only file path");
+            break;
+        case COMMAND_ARGUMENT_TYPE_FILE_WRITE:
+            printf("write-only file path");
+            break;
         }
         printf("\n");
     }
@@ -123,6 +129,30 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
             args[args_len] = (CommandArgument){.float_ = result.value.data};
             break;
         }
+        case COMMAND_ARGUMENT_TYPE_FILE_READ:
+        {
+            FILE* const file = fopen(argv[args_len + 2], "rb");
+            if (file == nullptr)
+            {
+                fprintf(stderr, "Failed to open file '%s'.\n",
+                        argv[args_len + 2]);
+                goto error;
+            }
+            args[args_len] = (CommandArgument){.file = file};
+            break;
+        }
+        case COMMAND_ARGUMENT_TYPE_FILE_WRITE:
+        {
+            FILE* const file = fopen(argv[args_len + 2], "wb");
+            if (file == nullptr)
+            {
+                fprintf(stderr, "Failed to open file '%s'.\n",
+                        argv[args_len + 2]);
+                goto error;
+            }
+            args[args_len] = (CommandArgument){.file = file};
+            break;
+        }
         }
     }
     if ((size_t)(argc - 2) < COMMAND_MAX_ARGUMENT_COUNT &&
@@ -131,7 +161,20 @@ static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
         fprintf(stderr, "Too few arguments.\n");
         goto error;
     }
-    return command->func(perm_arena, temp_arena, args);
+    const bool result = command->func(perm_arena, temp_arena, args);
+    for (size_t i = 0; i < args_len; ++i)
+    {
+        switch (command->args[i].type)
+        {
+        case COMMAND_ARGUMENT_TYPE_FILE_READ:
+        case COMMAND_ARGUMENT_TYPE_FILE_WRITE:
+            fclose(args[i].file);
+            break;
+        default:
+            break;
+        }
+    }
+    return result;
 error:
     Cli_printCommandHelp(command);
     return false;

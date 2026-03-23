@@ -1,51 +1,22 @@
 #include <assert.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <threads.h>
+#include <time.h>
 
 #include "arena.h"
 #include "bitmap.h"
 #include "config.h"
 #include "copwin.h"
+#include "file.h"
+#include "graph.h"
+#include "queue.h"
+#include "result.h"
 
 constexpr gsize_t DIMENSION = K + L;
-
-typedef struct Queue
-{
-    ssize_t* data;
-    size_t size;
-    size_t cap;
-} Queue;
-
-static Queue Queue_new(Arena* const arena)
-{
-    const size_t cap = (arena->size - arena->used) / sizeof(ssize_t);
-    // Allocate as much as we can.
-    return (Queue){
-        .data = ARENA_ALLOC_ALL(arena, ssize_t),
-        .size = 0,
-        .cap = cap,
-    };
-}
-
-static void Queue_push(Queue* const queue, const ssize_t flat_index)
-{
-    // Most of the time, there's enough memory.
-    if (__builtin_expect(queue->size == queue->cap, false))
-    {
-        fprintf(stderr, "Queue Out of Memory\n");
-        exit(EXIT_FAILURE);
-    }
-    queue->data[queue->size++] = flat_index;
-}
-
-static ssize_t Queue_pop(Queue* const queue)
-{
-    assert(queue->size > 0);
-    return queue->data[--queue->size];
-}
 
 static bool Graph_isCaptured(const gsize_t* const config)
 {
@@ -385,64 +356,212 @@ bool Graph_scanStates(const ssize_t c_states, const ssize_t r_states,
     return false;
 }
 
-bool Graph_isCopwin(const Graph* const graph, Arena* const perm_arena,
-                    Arena* const temp_arena)
+static volatile sig_atomic_t interrupted = 0;
+
+static void sigint_handler(const int signum)
 {
-    // Space complexity: O(n^(k + l))
+    (void)signum;
+    interrupted = 1;
+}
 
-    // Invert the original graph to trace configs backwards.
-    // Memory: (n + m) * sizeof(gsize_t)
-    const Graph inverted = Graph_invert(graph, perm_arena, temp_arena);
-    // Save a tiny bit memory used during graph inversion.
-    Arena_clear(temp_arena);
-
-    const gsize_t n = graph->vertex_count;
-    const ssize_t c_states = Graph_power(n, K);
-    const ssize_t r_states = Graph_power(n, L);
-    const ssize_t state_size = c_states * r_states;
-
-    // Index vector generation.
-    // Memory: (k + l) * sizeof(size_t)
-    const ssize_t* const index_vector =
-        Graph_generateIndexVector(temp_arena, n);
-    // Whether each cop config is copwin.
-    // Memory: n^(k + l) / 8
-    BitMap cop_state = BitMap_new(temp_arena, state_size);
-    // The number of additional neighboring copwin cop configs needed for each
-    // robber config to be copwin.
-    // Memory: n^(k + l) * sizeof(esize_t)
-    esize_t* const robber_state = ARENA_ALLOC(temp_arena, esize_t, state_size);
-
-    // Newly discovered copwin robber configs to process later.
-    // Worst case memory: n^(k + l) * sizeof(ssize_t)
-    // The queue is at the top of the arena allocator and uses all the remaining
-    // space. This avoids dynamic growth while making sure we can go as far as
-    // the memory allows us to.
-    // No space will be left on the arena allocator after this.
-    Queue queue = Queue_new(temp_arena);
-
-    // Initialize the state space.
-    Graph_initRobberStateRun(graph, state_size, &cop_state, robber_state,
-                             &queue);
-    // i is 0 at this point due to overflow.
-    Graph_initCopState(&inverted, index_vector, robber_state, &queue);
-
-    // Mark vertices backwards.
-    // Most of the time, the queue is not empty.
-    ssize_t capture_counter = 0;
-    while (__builtin_expect(queue.size > 0, true))
+static void Graph_saveProgress(const CopwinContext* const context)
+{
+    char answer = 0;
+    while (answer != 'y' && answer != 'n')
     {
-        Graph_step(&inverted, c_states, index_vector, &cop_state, robber_state,
-                   &queue);
-        ++capture_counter;
-        if ((capture_counter & 0b11111111111111111111) == 0)
+        printf("\nSave Progress? [y/n] ");
+        scanf("%c", &answer);
+    }
+    if (answer == 'n')
+    {
+        return;
+    }
+    char path[128];
+    while (true)
+    {
+        printf("Path: ");
+        scanf("%127s", path);
+        FILE* const file = fopen(path, "wb");
+        if (file == nullptr)
         {
-            printf("%u/%u, %u%%\n", capture_counter, state_size,
-                   capture_counter / (state_size / 100));
+            printf("Failed to open file.\n");
+            continue;
         }
+        const Status status = CopwinContext_dump(context, file);
+        fclose(file);
+        if (!status.success)
+        {
+            printf("Failed to write to file.\n");
+            continue;
+        }
+        break;
+    }
+}
+
+bool Graph_isCopwin(CopwinContext* const context)
+{
+    const time_t start_time = time(nullptr);
+    signal(SIGINT, sigint_handler);
+    while (__builtin_expect(context->queue.size > 0, true))
+    {
+        if (interrupted)
+        {
+            break;
+        }
+        Graph_step(&context->inverted, context->c_states, context->index_vector,
+                   &context->cop_state, context->robber_state, &context->queue);
+        ++context->capture_counter;
+        if ((context->capture_counter & 0b11111111111111111111) == 0)
+        {
+            const ssize_t progress =
+                context->capture_counter / (context->state_size / 100);
+            const time_t now = time(nullptr);
+            const time_t time_diff = now - start_time;
+            const uint64_t time_remaining =
+                (uint64_t)(context->state_size - context->capture_counter) *
+                (uint64_t)time_diff / (uint64_t)context->capture_counter;
+            printf("\e[2K\r%u/%u - %u%% - %ld seconds passed - %lu seconds "
+                   "remaining",
+                   context->capture_counter, context->state_size, progress,
+                   time_diff, time_remaining);
+            fflush(stdout);
+        }
+    }
+    printf("\n");
+    signal(SIGINT, SIG_DFL);
+    if (interrupted)
+    {
+        Graph_saveProgress(context);
+        exit(0);
     }
 
     // Check if the cops have a winning strategy from ANY starting config.
-    const bool result = Graph_scanStates(c_states, r_states, &cop_state);
+    const bool result = Graph_scanStates(context->c_states, context->r_states,
+                                         &context->cop_state);
     return result;
+}
+
+CopwinContext CopwinContext_new(Arena* const perm_arena,
+                                Arena* const temp_arena,
+                                const Graph* const graph)
+{
+    const gsize_t n = graph->vertex_count;
+    const Graph inverted = Graph_invert(graph, perm_arena, temp_arena);
+    Arena_clear(temp_arena);
+    const ssize_t c_states = Graph_power(n, K);
+    const ssize_t r_states = Graph_power(n, L);
+    const ssize_t state_size = c_states * r_states;
+    BitMap cop_state = BitMap_new(perm_arena, state_size);
+    esize_t* const robber_state = ARENA_ALLOC(perm_arena, esize_t, state_size);
+    const ssize_t* const index_vector =
+        Graph_generateIndexVector(perm_arena, n);
+    Queue queue = Queue_new(perm_arena, (perm_arena->size - perm_arena->used) /
+                                            sizeof(ssize_t));
+    Graph_initRobberStateRun(graph, state_size, &cop_state, robber_state,
+                             &queue);
+    Graph_initCopState(&inverted, index_vector, robber_state, &queue);
+    const CopwinContext context = {
+        .inverted = inverted,
+        .cop_state = cop_state,
+        .robber_state = robber_state,
+        .queue = queue,
+        .c_states = c_states,
+        .r_states = r_states,
+        .index_vector = index_vector,
+        .state_size = state_size,
+        .capture_counter = 0,
+    };
+    return context;
+}
+
+Status CopwinContext_dump(const CopwinContext* const context, FILE* const file)
+{
+    FWRITE(file, K, error);
+    FWRITE(file, L, error);
+    FWRITE(file, context->c_states, error);
+    FWRITE(file, context->r_states, error);
+    FWRITE(file, context->state_size, error);
+    FWRITE(file, context->capture_counter, error);
+
+    const Status graph_dump_status = Graph_dump(&context->inverted, file);
+    if (!graph_dump_status.success)
+    {
+        return graph_dump_status;
+    }
+    const Status cop_state_dump_status = BitMap_dump(&context->cop_state, file);
+    if (!cop_state_dump_status.success)
+    {
+        return cop_state_dump_status;
+    }
+    FWRITE_N(file, context->robber_state, context->state_size, error);
+    const Status queue_dump_status = Queue_dump(&context->queue, file);
+    if (!queue_dump_status.success)
+    {
+        return queue_dump_status;
+    }
+    return STATUS_OK;
+error:
+    return STATUS_ERROR("failed to write to context file");
+}
+
+CopwinContextLoadResult CopwinContext_load(Arena* const arena, FILE* const file)
+{
+    gsize_t k, l;
+    ssize_t c_states, r_states, state_size, capture_counter;
+
+    FREAD(file, k, error);
+    FREAD(file, l, error);
+    if (k != K || l != L)
+    {
+        return (CopwinContextLoadResult)RESULT_ERROR(
+            "incompatiable cop/robber number");
+    }
+    FREAD(file, c_states, error);
+    FREAD(file, r_states, error);
+    FREAD(file, state_size, error);
+    FREAD(file, capture_counter, error);
+
+    const auto graph_load_result = Graph_load(arena, file);
+    if (!graph_load_result.success)
+    {
+        return (CopwinContextLoadResult)RESULT_CONVERT(graph_load_result);
+    }
+    const Graph inverted = graph_load_result.value.data;
+
+    const auto cop_state_load_result = BitMap_load(arena, file);
+    if (!cop_state_load_result.success)
+    {
+        return (CopwinContextLoadResult)RESULT_CONVERT(cop_state_load_result);
+    }
+    const BitMap cop_state = cop_state_load_result.value.data;
+
+    esize_t* const robber_state = ARENA_ALLOC(arena, esize_t, state_size);
+    FREAD_N(file, robber_state, state_size, error);
+
+    const ssize_t* const index_vector =
+        Graph_generateIndexVector(arena, inverted.vertex_count);
+
+    const auto queue_load_result =
+        Queue_load(arena, (arena->size - arena->used) / sizeof(ssize_t), file);
+    if (!queue_load_result.success)
+    {
+        return (CopwinContextLoadResult)RESULT_CONVERT(queue_load_result);
+    }
+    const Queue queue = queue_load_result.value.data;
+
+    const CopwinContext context = {
+        .inverted = inverted,
+        .cop_state = cop_state,
+        .robber_state = robber_state,
+        .queue = queue,
+        .c_states = c_states,
+        .r_states = r_states,
+        .state_size = state_size,
+        .index_vector = index_vector,
+        .capture_counter = capture_counter,
+    };
+    return (CopwinContextLoadResult)RESULT_OK(context);
+error:
+    return (CopwinContextLoadResult)RESULT_ERROR(
+        "failed to read from context file");
 }

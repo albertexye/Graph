@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdio.h>
+
 #include "arena.h"
 
 constexpr size_t COMMAND_MAX_ARGUMENT_COUNT = 16;
@@ -10,6 +12,8 @@ typedef enum CommandArgumentType
     COMMAND_ARGUMENT_TYPE_SIZE,
     COMMAND_ARGUMENT_TYPE_STRING,
     COMMAND_ARGUMENT_TYPE_FLOAT,
+    COMMAND_ARGUMENT_TYPE_FILE_READ,
+    COMMAND_ARGUMENT_TYPE_FILE_WRITE,
 } CommandArgumentType;
 
 typedef struct CommandArgumentDefinition
@@ -23,6 +27,7 @@ typedef union CommandArgument
     size_t size;
     const char* string;
     double float_;
+    FILE* file;
 } CommandArgument;
 
 typedef bool (*CommandFunction)(Arena* perm_arena, Arena* temp_arena,

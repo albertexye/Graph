@@ -24,7 +24,7 @@ typedef struct Arena
  *
  * @return The created arena allocator.
  */
-Arena Arena_new(size_t size);
+[[nodiscard]] Arena Arena_new(size_t size);
 
 /**
  * @brief Releases the memory the allocator holds.
@@ -53,10 +53,6 @@ void Arena_clear(Arena* arena);
  * @param size The size requested.
  * @return The allocated memory.
  */
-void* Arena_alloc(Arena* arena, size_t size);
-
-void* Arena_allocAll(Arena* arena);
+[[nodiscard]] void* Arena_alloc(Arena* arena, size_t size);
 
 #define ARENA_ALLOC(arena, T, n) (T*)Arena_alloc((arena), sizeof(T) * (n))
-
-#define ARENA_ALLOC_ALL(arena, T) (T*)Arena_allocAll((arena))

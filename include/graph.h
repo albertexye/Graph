@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdio.h>
+
 #include "arena.h"
 #include "array.h"
 #include "result.h"
@@ -11,8 +13,8 @@
  */
 typedef struct Graph
 {
-    GsizeArray* vertices;
-    size_t vertex_count;
+    Array* vertices;
+    gsize_t vertex_count;
 } Graph;
 
 typedef struct GraphInfo
@@ -23,6 +25,7 @@ typedef struct GraphInfo
     double average_degree;
     size_t ram_usage;
     size_t disk_usage;
+    bool reflexive;
 } GraphInfo;
 
 RESULT_DEFINE(Graph) GraphLoadResult;
@@ -34,7 +37,7 @@ RESULT_DEFINE(Graph) GraphLoadResult;
  * @param file_path The file path of the graph file.
  * @return The loaded graph.
  */
-[[nodiscard]] GraphLoadResult Graph_load(Arena* arena, const char* file_path);
+[[nodiscard]] GraphLoadResult Graph_load(Arena* arena, FILE* file);
 
 /**
  * @brief Saves a graph to a file.
@@ -43,55 +46,7 @@ RESULT_DEFINE(Graph) GraphLoadResult;
  * @param file_path The file path to write to.
  * @return Whether the operation is successful.
  */
-[[nodiscard]] Status Graph_save(const Graph* graph, const char* file_path);
-
-RESULT_DEFINE(Graph) GraphRandomResult;
-
-/**
- * @brief Generates a random strongly connected graph by generating a cycle and
- * adding arcs randomly. The probability of forming an arc between any two
- * vertices is p after the initial circular connection.
- *
- * @param perm_arena The permanant arena allocator.
- * @param temp_arena The temporary arena allocator.
- * @param n The number of vertices.
- * @param p The probability an arc will form.
- * @return The generated graph.
- */
-[[nodiscard]] GraphRandomResult
-Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n, double p);
-
-/**
- * @brief Generates a random strongly connected graph by generating a cycle and
- * adding arcs randomly. The probability of forming an arc is determined by
- * the target density.
- *
- * @param perm_arena The permanant arena allocator.
- * @param temp_arena The temporary arena allocator.
- * @param n The number of vertices.
- * @param density The target density.
- * @return The generated graph.
- */
-[[nodiscard]] GraphRandomResult Graph_randomWithDensity(Arena* perm_arena,
-                                                        Arena* temp_arena,
-                                                        gsize_t n,
-                                                        double density);
-
-/**
- * @brief Generates a random strongly connected graph by generating a cycle and
- * adding arcs randomly. The probability of forming an arc is determined by
- * the target degree.
- *
- * @param perm_arena The permanant arena allocator.
- * @param temp_arena The temporary arena allocator.
- * @param n The number of vertices.
- * @param degree The target degree.
- * @return The generated graph.
- */
-[[nodiscard]] GraphRandomResult Graph_randomWithDegree(Arena* perm_arena,
-                                                       Arena* temp_arena,
-                                                       gsize_t n,
-                                                       double degree);
+[[nodiscard]] Status Graph_dump(const Graph* graph, FILE* file);
 
 /**
  * @brief Makes a deep copy of the original graph.
@@ -100,7 +55,7 @@ Graph_randomWithP(Arena* perm_arena, Arena* temp_arena, gsize_t n, double p);
  * @param original The original graph.
  * @return The deep-copied graph.
  */
-Graph Graph_copy(Arena* arena, const Graph* original);
+[[nodiscard]] Graph Graph_copy(Arena* arena, const Graph* original);
 
 RESULT_DEFINE(Graph) GraphCompileResult;
 
@@ -113,11 +68,11 @@ RESULT_DEFINE(Graph) GraphCompileResult;
  * @return Whether the compilation is successful.
  */
 [[nodiscard]] GraphCompileResult
-Graph_compile(Arena* perm_arena, Arena* temp_arena, const char* src_path);
+Graph_compile(Arena* perm_arena, Arena* temp_arena, FILE* src_file);
 
-[[nodiscard]] Status Graph_decompile(const Graph* graph, const char* dst_path);
+[[nodiscard]] Status Graph_decompile(const Graph* graph, FILE* dst_file);
 
-GraphInfo Graph_getInfo(const Graph* graph);
+[[nodiscard]] GraphInfo Graph_getInfo(const Graph* graph);
 
 /**
  * @brief Inverts the graph to reverse the direction of each arc.
@@ -127,4 +82,5 @@ GraphInfo Graph_getInfo(const Graph* graph);
  * @param temp_arena The arena allocator that holds temporary data.
  * @return The inverted new graph.
  */
-Graph Graph_invert(const Graph* graph, Arena* perm_arena, Arena* temp_arena);
+[[nodiscard]] Graph Graph_invert(const Graph* graph, Arena* perm_arena,
+                                 Arena* temp_arena);

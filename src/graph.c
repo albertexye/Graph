@@ -1,4 +1,4 @@
-#include <math.h>
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,188 +6,72 @@
 #include "arena.h"
 #include "array.h"
 #include "config.h"
+#include "file.h"
 #include "graph.h"
 #include "list.h"
 #include "result.h"
 
 static constexpr size_t GSIZE_MAX = (1ULL << (sizeof(gsize_t) * 8)) - 1;
 
-GraphLoadResult Graph_load(Arena* const arena, const char* const file_path)
+GraphLoadResult Graph_load(Arena* const arena, FILE* const file)
 {
-    FILE* const file = fopen(file_path, "rb");
-    if (file == nullptr)
-    {
-        return (GraphLoadResult)RESULT_ERROR("failed to open file");
-    }
     gsize_t vertex_count;
-    if (fread(&vertex_count, sizeof(vertex_count), 1, file) != 1)
-    {
-        fclose(file);
-        return (GraphLoadResult)RESULT_ERROR("failed to read vertex count");
-    }
-    GsizeArray* const vertices = ARENA_ALLOC(arena, GsizeArray, vertex_count);
+    FREAD(file, vertex_count, file_error);
+    Array* const vertices = ARENA_ALLOC(arena, Array, vertex_count);
     for (size_t i = 0; i < vertex_count; ++i)
     {
-        gsize_t neighbor_count;
-        if (fread(&neighbor_count, sizeof(neighbor_count), 1, file) != 1 ||
-            neighbor_count > vertex_count || neighbor_count == 0)
+        const auto result = Array_load(arena, file);
+        if (!result.success)
         {
-            fclose(file);
-            return (GraphLoadResult)RESULT_ERROR(
-                "failed to read neighbor count");
+            return (GraphLoadResult)RESULT_CONVERT(result);
         }
-        GsizeArray vertex = GsizeArray_new(arena, neighbor_count);
+        const Array vertex = result.value.data;
+        if (vertex.size > vertex_count || vertex.size == 0)
+        {
+            goto format_error;
+        }
         vertices[i] = vertex;
-        for (size_t j = 0; j < neighbor_count; ++j)
-        {
-            gsize_t neighbor_index;
-            if (fread(&neighbor_index, sizeof(neighbor_index), 1, file) != 1 ||
-                neighbor_index >= vertex_count)
-            {
-                fclose(file);
-                return (GraphLoadResult)RESULT_ERROR(
-                    "failed to read neighbor index");
-            }
-            vertex.data[j] = neighbor_index;
-        }
-    }
-    fclose(file);
-    const Graph graph = {.vertices = vertices, .vertex_count = vertex_count};
-    return (GraphLoadResult)RESULT_OK(graph);
-}
-
-Status Graph_save(const Graph* const graph, const char* const file_path)
-{
-    FILE* const file = fopen(file_path, "wb");
-    if (file == nullptr)
-    {
-        return STATUS_ERROR("failed to open file");
-    }
-    const gsize_t vertex_count = graph->vertex_count;
-    if (fwrite(&vertex_count, sizeof(vertex_count), 1, file) != 1)
-    {
-        fclose(file);
-        return STATUS_ERROR("failed to write vertex count");
-    }
-    for (size_t i = 0; i < graph->vertex_count; ++i)
-    {
-        const GsizeArray vertex = graph->vertices[i];
-        const gsize_t neighbor_count = vertex.size;
-        if (fwrite(&neighbor_count, sizeof(neighbor_count), 1, file) != 1)
-        {
-            fclose(file);
-            return STATUS_ERROR("failed to write neighbor count");
-        }
         for (size_t j = 0; j < vertex.size; ++j)
         {
-            const gsize_t neighbor_index = vertex.data[j];
-            if (fwrite(&neighbor_index, sizeof(neighbor_index), 1, file) != 1)
+            if (vertex.data[j] >= vertex_count)
             {
-                fclose(file);
-                return STATUS_ERROR("failed to write neighbor index");
+                goto format_error;
             }
         }
     }
-    fclose(file);
+    const Graph graph = {.vertices = vertices, .vertex_count = vertex_count};
+    return (GraphLoadResult)RESULT_OK(graph);
+file_error:
+    return (GraphLoadResult)RESULT_ERROR("failed to load graph from file");
+format_error:
+    return (GraphLoadResult)RESULT_ERROR("invalid graph format");
+}
+
+Status Graph_dump(const Graph* const graph, FILE* const file)
+{
+    const gsize_t vertex_count = graph->vertex_count;
+    FWRITE(file, vertex_count, file_error);
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        const auto status = Array_dump(graph->vertices + i, file);
+        if (!status.success)
+        {
+            return status;
+        }
+    }
     return STATUS_OK;
-}
-
-GraphRandomResult Graph_randomWithP(Arena* const perm_arena,
-                                    Arena* const temp_arena, const gsize_t n,
-                                    const double p)
-{
-    assert(n > 0 && p > 0. && p <= 1.);
-    const int p_cap = (int)(p * (double)RAND_MAX);
-    GsizeList* const vertices = ARENA_ALLOC(temp_arena, GsizeList, n);
-
-    // Calculate how much memory we should pre-allocate
-    // The random process will result in a binomial distribution,
-    // the mean length is n * p + 1, while the std dev is sqrt(n*p*(1-p))
-    const double mean_len = (double)n * p + 1.;
-    const double std_dev = sqrt((double)n * p * (1. - p));
-    // We allocate mean + 1*std_dev elements to cover 84% of the cases.
-    const size_t prealloc_size = (size_t)round(mean_len + std_dev);
-
-    for (size_t i = 0; i < n - 1; ++i)
-    {
-        vertices[i] = GsizeList_new(temp_arena, prealloc_size);
-        GsizeList_add(vertices + i, temp_arena, i + 1);
-    }
-    vertices[n - 1] = GsizeList_new(temp_arena, prealloc_size);
-    GsizeList_add(vertices + n - 1, temp_arena, 0);
-    for (size_t i = 0; i < n - 1; ++i)
-    {
-        for (size_t j = 0; j <= i; ++j)
-        {
-            if (p_cap >= rand())
-            {
-                GsizeList_add(vertices + i, temp_arena, j);
-            }
-        }
-        for (size_t j = i + 2; j < n; ++j)
-        {
-            if (p_cap >= rand())
-            {
-                GsizeList_add(vertices + i, temp_arena, j);
-            }
-        }
-    }
-    for (size_t j = 1; j < n; ++j)
-    {
-        if (p_cap >= rand())
-        {
-            GsizeList_add(vertices + n - 1, temp_arena, j);
-        }
-    }
-    for (size_t i = 0; i < n; ++i)
-    {
-        const GsizeList vertex = vertices[i];
-        if (vertex.size > GSIZE_MAX)
-        {
-            return (GraphRandomResult)RESULT_ERROR(
-                "arc count integer overflow");
-        }
-    }
-    Graph graph = {
-        .vertices = ARENA_ALLOC(perm_arena, GsizeArray, n),
-        .vertex_count = n,
-    };
-    for (size_t i = 0; i < n; ++i)
-    {
-        GsizeArray vertex = GsizeArray_new(perm_arena, vertices[i].size);
-        memcpy(vertex.data, vertices[i].data,
-               sizeof(vertices[i].data[0]) * vertices[i].size);
-        graph.vertices[i] = vertex;
-    }
-    return (GraphRandomResult)RESULT_OK(graph);
-}
-
-GraphRandomResult Graph_randomWithDensity(Arena* const perm_arena,
-                                          Arena* const temp_arena,
-                                          const gsize_t n, const double density)
-{
-    assert(density > 1. / (double)n);
-    const double p = ((double)n * density - 1.) / (double)(n - 1);
-    return Graph_randomWithP(perm_arena, temp_arena, n, p);
-}
-
-GraphRandomResult Graph_randomWithDegree(Arena* const perm_arena,
-                                         Arena* const temp_arena,
-                                         const gsize_t n, const double degree)
-{
-    assert(n > 0 && degree >= 1.0);
-    const double p = (degree - 1.0) / (double)n;
-    return Graph_randomWithP(perm_arena, temp_arena, n, p);
+file_error:
+    return STATUS_ERROR("failed to write to graph file");
 }
 
 Graph Graph_copy(Arena* const arena, const Graph* const original)
 {
     Graph graph = {.vertices =
-                       ARENA_ALLOC(arena, GsizeArray, original->vertex_count),
+                       ARENA_ALLOC(arena, Array, original->vertex_count),
                    .vertex_count = original->vertex_count};
     for (gsize_t i = 0; i < original->vertex_count; ++i)
     {
-        GsizeArray vertex = GsizeArray_new(arena, original->vertices[i].size);
+        Array vertex = Array_new(arena, original->vertices[i].size);
         memcpy(vertex.data, original->vertices[i].data,
                sizeof(original->vertices[i].data[0]) *
                    original->vertices[i].size);
@@ -240,7 +124,7 @@ RESULT_DEFINE(gsize_t) GraphReadNumberResult;
     return (GraphReadNumberResult)RESULT_OK(number);
 }
 
-RESULT_DEFINE(GsizeList) CountVerticesResult;
+RESULT_DEFINE(List) CountVerticesResult;
 
 /**
  * @brief Counts the number of vertices and the length of each vertex in a graph
@@ -253,7 +137,7 @@ RESULT_DEFINE(GsizeList) CountVerticesResult;
 [[nodiscard]] static CountVerticesResult Graph_countVertices(Arena* const arena,
                                                              FILE* const file)
 {
-    GsizeList vertex_sizes = GsizeList_new(arena, 64);
+    List vertex_sizes = List_new(arena, 64);
     char c;
     gsize_t vertex_size = 1;
     while ((c = fgetc(file)) != EOF)
@@ -269,7 +153,7 @@ RESULT_DEFINE(GsizeList) CountVerticesResult;
         }
         else if (c == '\n')
         {
-            GsizeList_add(&vertex_sizes, arena, vertex_size);
+            List_add(&vertex_sizes, arena, vertex_size);
             vertex_size = 1;
         }
         else if (c < '0' || c > '9')
@@ -283,47 +167,37 @@ RESULT_DEFINE(GsizeList) CountVerticesResult;
 }
 
 GraphCompileResult Graph_compile(Arena* const perm_arena,
-                                 Arena* const temp_arena,
-                                 const char* const src_path)
+                                 Arena* const temp_arena, FILE* const src_file)
 {
-    FILE* const src_file = fopen(src_path, "r");
-    if (src_file == nullptr)
-    {
-        return (GraphCompileResult)RESULT_ERROR("failed to open text file");
-    }
     const auto count_vertices_result =
         Graph_countVertices(temp_arena, src_file);
     if (!count_vertices_result.success)
     {
-        fclose(src_file);
         return (GraphCompileResult)RESULT_CONVERT(count_vertices_result);
     }
-    const GsizeList vertex_sizes = count_vertices_result.value.data;
+    const List vertex_sizes = count_vertices_result.value.data;
     if (fseek(src_file, 0, SEEK_SET))
     {
-        fclose(src_file);
         return (GraphCompileResult)RESULT_ERROR("failed to read text file");
     }
     Graph graph = {.vertices =
-                       ARENA_ALLOC(perm_arena, GsizeArray, vertex_sizes.size),
+                       ARENA_ALLOC(perm_arena, Array, vertex_sizes.size),
                    .vertex_count = vertex_sizes.size};
     for (gsize_t i = 0; i < vertex_sizes.size; ++i)
     {
         const gsize_t vertex_size = vertex_sizes.data[i];
-        GsizeArray vertex = GsizeArray_new(perm_arena, vertex_size);
+        Array vertex = Array_new(perm_arena, vertex_size);
         for (gsize_t j = 0; j < vertex_size; ++j)
         {
             const auto read_number_result = Graph_readNumber(src_file);
             if (!read_number_result.success)
             {
-                fclose(src_file);
                 return (GraphCompileResult)RESULT_CONVERT(read_number_result);
             }
             vertex.data[j] = read_number_result.value.data;
         }
         graph.vertices[i] = vertex;
     }
-    fclose(src_file);
     return (GraphCompileResult)RESULT_OK(graph);
 }
 
@@ -357,43 +231,33 @@ GraphCompileResult Graph_compile(Arena* const perm_arena,
     return STATUS_OK;
 }
 
-Status Graph_decompile(const Graph* const graph, const char* const dst_path)
+Status Graph_decompile(const Graph* const graph, FILE* const dst_file)
 {
-    FILE* const file = fopen(dst_path, "wb");
-    if (file == nullptr)
-    {
-        return STATUS_ERROR("failed to open file");
-    }
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        const GsizeArray vertex = graph->vertices[i];
-        const auto status = Graph_writeNumber(file, vertex.data[0]);
+        const Array vertex = graph->vertices[i];
+        const auto status = Graph_writeNumber(dst_file, vertex.data[0]);
         if (!status.success)
         {
-            fclose(file);
             return status;
         }
         for (size_t j = 1; j < vertex.size; ++j)
         {
-            if (fputc(',', file) == EOF)
+            if (fputc(',', dst_file) == EOF)
             {
-                fclose(file);
                 return STATUS_ERROR("failed to write comma");
             }
-            const auto status = Graph_writeNumber(file, vertex.data[j]);
+            const auto status = Graph_writeNumber(dst_file, vertex.data[j]);
             if (!status.success)
             {
-                fclose(file);
                 return status;
             }
         }
-        if (fputc('\n', file) == EOF)
+        if (fputc('\n', dst_file) == EOF)
         {
-            fclose(file);
             return STATUS_ERROR("failed to write new line");
         }
     }
-    fclose(file);
     return STATUS_OK;
 }
 
@@ -423,7 +287,7 @@ static double Graph_calcAverageDegree(const gsize_t vertex_count,
 static size_t Graph_getRamUsage(const gsize_t vertex_count,
                                 const gsize_t arc_count)
 {
-    return (size_t)vertex_count * sizeof(GsizeArray) +
+    return (size_t)vertex_count * sizeof(Array) +
            (size_t)arc_count * sizeof(gsize_t);
 }
 
@@ -432,6 +296,28 @@ static size_t Graph_getDiskUsage(const gsize_t vertex_count,
 {
     return sizeof(gsize_t) + (size_t)vertex_count * sizeof(gsize_t) +
            (size_t)arc_count * sizeof(gsize_t);
+}
+
+static bool Graph_isReflexive(const Graph* const graph)
+{
+    for (size_t i = 0; i < graph->vertex_count; ++i)
+    {
+        const Array vertex = graph->vertices[i];
+        bool found = false;
+        for (size_t j = 0; j < vertex.size; ++j)
+        {
+            if (vertex.data[j] == i)
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 GraphInfo Graph_getInfo(const Graph* const graph)
@@ -443,6 +329,7 @@ GraphInfo Graph_getInfo(const Graph* const graph)
     const size_t ram_usage = Graph_getRamUsage(graph->vertex_count, arc_count);
     const size_t disk_usage =
         Graph_getDiskUsage(graph->vertex_count, arc_count);
+    const bool is_reflexive = Graph_isReflexive(graph);
     return (GraphInfo){
         .vertex_count = graph->vertex_count,
         .arc_count = arc_count,
@@ -450,6 +337,7 @@ GraphInfo Graph_getInfo(const Graph* const graph)
         .average_degree = average_degree,
         .ram_usage = ram_usage,
         .disk_usage = disk_usage,
+        .reflexive = is_reflexive,
     };
 }
 
@@ -458,10 +346,10 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
 {
     // Time complexity: O(n + m)
     // Space complexity: O(n + m)
-    GsizeArray vertex_sizes = GsizeArray_new(temp_arena, graph->vertex_count);
+    Array vertex_sizes = Array_new(temp_arena, graph->vertex_count);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        const GsizeArray original_vertex = graph->vertices[i];
+        const Array original_vertex = graph->vertices[i];
         for (size_t j = 0; j < original_vertex.size; ++j)
         {
             const gsize_t neighbor_index = original_vertex.data[j];
@@ -469,18 +357,18 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
         }
     }
     Graph inverted = {
-        .vertices = ARENA_ALLOC(perm_arena, GsizeArray, graph->vertex_count),
+        .vertices = ARENA_ALLOC(perm_arena, Array, graph->vertex_count),
         .vertex_count = graph->vertex_count,
     };
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        inverted.vertices[i] = GsizeArray_new(perm_arena, vertex_sizes.data[i]);
+        inverted.vertices[i] = Array_new(perm_arena, vertex_sizes.data[i]);
     }
     memset(vertex_sizes.data, 0,
            sizeof(vertex_sizes.data[0]) * vertex_sizes.size);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
-        const GsizeArray original_vertex = graph->vertices[i];
+        const Array original_vertex = graph->vertices[i];
         for (size_t j = 0; j < original_vertex.size; ++j)
         {
             const gsize_t neighbor_index = original_vertex.data[j];

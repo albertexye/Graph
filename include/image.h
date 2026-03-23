@@ -2,10 +2,11 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "arena.h"
 #include "config.h"
-#include "graph.h"
+#include "matrix.h"
 #include "result.h"
 
 typedef struct Pixel
@@ -19,20 +20,17 @@ typedef struct Image
     Pixel* pixels;
 } Image;
 
-Image Image_new(Arena* arena, size_t width, size_t height);
+[[nodiscard]] Image Image_new(Arena* arena, size_t width, size_t height);
 
 RESULT_DEFINE(Image) ImageReadResult;
 
-[[nodiscard]] ImageReadResult Image_read(Arena* arena, const char* file_path);
+[[nodiscard]] ImageReadResult Image_load(Arena* arena, FILE* file);
 
-[[nodiscard]] Status Image_save(const Image* image, const char* file_path);
+[[nodiscard]] Status Image_dump(const Image* image, FILE* file);
 
 void Image_set(Image* image, size_t x, size_t y, Pixel pixel);
 
-Pixel Image_get(const Image* image, size_t x, size_t y);
+[[nodiscard]] Pixel Image_get(const Image* image, size_t x, size_t y);
 
-RESULT_DEFINE(Graph) ImageToGraphResult;
-
-[[nodiscard]] ImageToGraphResult Image_toGraph(Arena* perm_arena,
-                                               Arena* temp_arena,
-                                               const Image* image, gsize_t n);
+[[nodiscard]] Matrix Image_toMatrix(Arena* arena, const Image* image,
+                                    gsize_t n);
