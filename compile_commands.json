@@ -28,12 +28,48 @@
       "-I./include",
       "-c",
       "-o",
+      "build/debug/./src/array.o",
+      "src/array.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/array.c",
+    "output": "/home/alex/Graph/build/debug/src/array.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
       "build/debug/./src/bitmap.o",
       "src/bitmap.c"
     ],
     "directory": "/home/alex/Graph",
     "file": "/home/alex/Graph/src/bitmap.c",
     "output": "/home/alex/Graph/build/debug/src/bitmap.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
+      "build/debug/./src/check_i_graphs.o",
+      "src/check_i_graphs.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/check_i_graphs.c",
+    "output": "/home/alex/Graph/build/debug/src/check_i_graphs.o"
   },
   {
     "arguments": [
@@ -82,12 +118,66 @@
       "-I./include",
       "-c",
       "-o",
+      "build/debug/./src/generator.o",
+      "src/generator.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/generator.c",
+    "output": "/home/alex/Graph/build/debug/src/generator.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
       "build/debug/./src/graph.o",
       "src/graph.c"
     ],
     "directory": "/home/alex/Graph",
     "file": "/home/alex/Graph/src/graph.c",
     "output": "/home/alex/Graph/build/debug/src/graph.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
+      "build/debug/./src/image.o",
+      "src/image.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/image.c",
+    "output": "/home/alex/Graph/build/debug/src/image.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
+      "build/debug/./src/list.o",
+      "src/list.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/list.c",
+    "output": "/home/alex/Graph/build/debug/src/list.o"
   },
   {
     "arguments": [
@@ -118,12 +208,30 @@
       "-I./include",
       "-c",
       "-o",
-      "build/debug/./src/random.o",
-      "src/random.c"
+      "build/debug/./src/matrix.o",
+      "src/matrix.c"
     ],
     "directory": "/home/alex/Graph",
-    "file": "/home/alex/Graph/src/random.c",
-    "output": "/home/alex/Graph/build/debug/src/random.o"
+    "file": "/home/alex/Graph/src/matrix.c",
+    "output": "/home/alex/Graph/build/debug/src/matrix.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/clang",
+      "-Wall",
+      "-Wextra",
+      "-std=c23",
+      "-g",
+      "-DDEBUG",
+      "-I./include",
+      "-c",
+      "-o",
+      "build/debug/./src/queue.o",
+      "src/queue.c"
+    ],
+    "directory": "/home/alex/Graph",
+    "file": "/home/alex/Graph/src/queue.c",
+    "output": "/home/alex/Graph/build/debug/src/queue.o"
   },
   {
     "arguments": [

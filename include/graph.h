@@ -70,8 +70,21 @@ RESULT_DEFINE(Graph) GraphCompileResult;
 [[nodiscard]] GraphCompileResult
 Graph_compile(Arena* perm_arena, Arena* temp_arena, FILE* src_file);
 
+/**
+ * @brief Saves a graph to a file in a text format.
+ *
+ * @param graph The graph to decompile.
+ * @param dst_file The file to write to.
+ * @return Whether the operation is successful.
+ */
 [[nodiscard]] Status Graph_decompile(const Graph* graph, FILE* dst_file);
 
+/**
+ * @brief Gets the information of a graph.
+ *
+ * @param graph The graph to get info from.
+ * @return The graph info.
+ */
 [[nodiscard]] GraphInfo Graph_getInfo(const Graph* graph);
 
 /**
@@ -84,3 +97,12 @@ Graph_compile(Arena* perm_arena, Arena* temp_arena, FILE* src_file);
  */
 [[nodiscard]] Graph Graph_invert(const Graph* graph, Arena* perm_arena,
                                  Arena* temp_arena);
+
+/**
+ * @brief Finds the girth of an undirected connected graph.
+ *
+ * @param graph The graph to find the girth of.
+ * @param arena The arena allocator.
+ * @return The girth of the graph, or 0 if it has no cycles.
+ */
+[[nodiscard]] gsize_t Graph_girth(const Graph* graph, Arena* arena);

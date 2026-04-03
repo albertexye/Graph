@@ -1,5 +1,9 @@
 #pragma once
 
+/**
+ * @struct ErrorInfo
+ * @brief Stores information about an error.
+ */
 typedef struct ErrorInfo
 {
     const char* message;
@@ -10,6 +14,11 @@ typedef struct ErrorInfo
 #endif
 } ErrorInfo;
 
+/**
+ * @brief Prints the error information.
+ *
+ * @param error_info The error info to print.
+ */
 void ErrorInfo_print(ErrorInfo error_info);
 
 #ifdef DEBUG

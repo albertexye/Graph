@@ -15,6 +15,12 @@ Matrix Matrix_new(Arena* const arena, const gsize_t size)
 
 RESULT_DEFINE(gsize_t) MatrixReadSizeResult;
 
+/**
+ * @brief Reads the size of a matrix from a text file.
+ *
+ * @param file The file to read from.
+ * @return The size of the matrix or an error.
+ */
 static MatrixReadSizeResult Matrix_readSize(FILE* const file)
 {
     gsize_t size = 0;

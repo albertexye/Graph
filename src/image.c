@@ -17,6 +17,14 @@ Image Image_new(Arena* const arena, const size_t width, const size_t height)
     return image;
 }
 
+/**
+ * @brief Reads the BMP header from a file.
+ *
+ * @param file The file to read from.
+ * @param width The output width.
+ * @param height The output height.
+ * @return Whether the operation was successful.
+ */
 static Status Image_readHeader(FILE* const file, size_t* const width,
                                size_t* const height)
 {

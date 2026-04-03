@@ -5,6 +5,7 @@
 
 #include "arena.h"
 #include "array.h"
+#include "bitmap.h"
 #include "config.h"
 #include "file.h"
 #include "graph.h"
@@ -49,8 +50,7 @@ format_error:
 
 Status Graph_dump(const Graph* const graph, FILE* const file)
 {
-    const gsize_t vertex_count = graph->vertex_count;
-    FWRITE(file, vertex_count, file_error);
+    FWRITE(file, graph->vertex_count, file_error);
     for (size_t i = 0; i < graph->vertex_count; ++i)
     {
         const auto status = Array_dump(graph->vertices + i, file);
@@ -162,7 +162,7 @@ RESULT_DEFINE(List) CountVerticesResult;
                 "invalid character in graph text file");
         }
     }
-    // List_add(&vertex_sizes, arena, vertex_size);
+    List_add(&vertex_sizes, arena, vertex_size);
     return (CountVerticesResult)RESULT_OK(vertex_sizes);
 }
 
@@ -180,9 +180,10 @@ GraphCompileResult Graph_compile(Arena* const perm_arena,
     {
         return (GraphCompileResult)RESULT_ERROR("failed to read text file");
     }
-    Graph graph = {.vertices =
-                       ARENA_ALLOC(perm_arena, Array, vertex_sizes.size),
-                   .vertex_count = vertex_sizes.size};
+    Graph graph = {
+        .vertices = ARENA_ALLOC(perm_arena, Array, vertex_sizes.size),
+        .vertex_count = vertex_sizes.size,
+    };
     for (gsize_t i = 0; i < vertex_sizes.size; ++i)
     {
         const gsize_t vertex_size = vertex_sizes.data[i];
@@ -194,13 +195,26 @@ GraphCompileResult Graph_compile(Arena* const perm_arena,
             {
                 return (GraphCompileResult)RESULT_CONVERT(read_number_result);
             }
-            vertex.data[j] = read_number_result.value.data;
+            const gsize_t neighbor_index = read_number_result.value.data;
+            if (neighbor_index >= graph.vertex_count)
+            {
+                return (GraphCompileResult)RESULT_ERROR(
+                    "neighbor index out of range");
+            }
+            vertex.data[j] = neighbor_index;
         }
         graph.vertices[i] = vertex;
     }
     return (GraphCompileResult)RESULT_OK(graph);
 }
 
+/**
+ * @brief Writes a number to a text file.
+ *
+ * @param file The file to write to.
+ * @param number The number to write.
+ * @return Whether the operation was successful.
+ */
 [[nodiscard]] static Status Graph_writeNumber(FILE* const file,
                                               const gsize_t number)
 {
@@ -261,6 +275,12 @@ Status Graph_decompile(const Graph* const graph, FILE* const dst_file)
     return STATUS_OK;
 }
 
+/**
+ * @brief Counts the total number of arcs in a graph.
+ *
+ * @param graph The graph object.
+ * @return The total number of arcs.
+ */
 [[nodiscard]] static gsize_t Graph_countArcs(const Graph* const graph)
 {
     gsize_t count = 0;
@@ -271,6 +291,13 @@ Status Graph_decompile(const Graph* const graph, FILE* const dst_file)
     return count;
 }
 
+/**
+ * @brief Calculates the density of a graph.
+ *
+ * @param vertex_count The number of vertices.
+ * @param arc_count The number of arcs.
+ * @return The density.
+ */
 static double Graph_calcDensity(const gsize_t vertex_count,
                                 const gsize_t arc_count)
 {
@@ -278,12 +305,26 @@ static double Graph_calcDensity(const gsize_t vertex_count,
     return (double)arc_count / max_arc_count;
 }
 
+/**
+ * @brief Calculates the average degree of a graph.
+ *
+ * @param vertex_count The number of vertices.
+ * @param arc_count The number of arcs.
+ * @return The average degree.
+ */
 static double Graph_calcAverageDegree(const gsize_t vertex_count,
                                       const gsize_t arc_count)
 {
     return (double)arc_count / (double)vertex_count;
 }
 
+/**
+ * @brief Estimates the RAM usage of a graph.
+ *
+ * @param vertex_count The number of vertices.
+ * @param arc_count The number of arcs.
+ * @return The estimated RAM usage in bytes.
+ */
 static size_t Graph_getRamUsage(const gsize_t vertex_count,
                                 const gsize_t arc_count)
 {
@@ -291,6 +332,13 @@ static size_t Graph_getRamUsage(const gsize_t vertex_count,
            (size_t)arc_count * sizeof(gsize_t);
 }
 
+/**
+ * @brief Estimates the disk usage of a graph.
+ *
+ * @param vertex_count The number of vertices.
+ * @param arc_count The number of arcs.
+ * @return The estimated disk usage in bytes.
+ */
 static size_t Graph_getDiskUsage(const gsize_t vertex_count,
                                  const gsize_t arc_count)
 {
@@ -298,6 +346,14 @@ static size_t Graph_getDiskUsage(const gsize_t vertex_count,
            (size_t)arc_count * sizeof(gsize_t);
 }
 
+/**
+ * @brief Checks if a graph is reflexive.
+ *
+ * A graph is reflexive if every vertex has a self-loop.
+ *
+ * @param graph The graph object.
+ * @return Whether the graph is reflexive.
+ */
 static bool Graph_isReflexive(const Graph* const graph)
 {
     for (size_t i = 0; i < graph->vertex_count; ++i)
@@ -347,10 +403,10 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
     // Time complexity: O(n + m)
     // Space complexity: O(n + m)
     Array vertex_sizes = Array_new(temp_arena, graph->vertex_count);
-    for (size_t i = 0; i < graph->vertex_count; ++i)
+    for (gsize_t i = 0; i < graph->vertex_count; ++i)
     {
         const Array original_vertex = graph->vertices[i];
-        for (size_t j = 0; j < original_vertex.size; ++j)
+        for (gsize_t j = 0; j < original_vertex.size; ++j)
         {
             const gsize_t neighbor_index = original_vertex.data[j];
             ++vertex_sizes.data[neighbor_index];
@@ -360,16 +416,16 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
         .vertices = ARENA_ALLOC(perm_arena, Array, graph->vertex_count),
         .vertex_count = graph->vertex_count,
     };
-    for (size_t i = 0; i < graph->vertex_count; ++i)
+    for (gsize_t i = 0; i < graph->vertex_count; ++i)
     {
         inverted.vertices[i] = Array_new(perm_arena, vertex_sizes.data[i]);
     }
     memset(vertex_sizes.data, 0,
            sizeof(vertex_sizes.data[0]) * vertex_sizes.size);
-    for (size_t i = 0; i < graph->vertex_count; ++i)
+    for (gsize_t i = 0; i < graph->vertex_count; ++i)
     {
         const Array original_vertex = graph->vertices[i];
-        for (size_t j = 0; j < original_vertex.size; ++j)
+        for (gsize_t j = 0; j < original_vertex.size; ++j)
         {
             const gsize_t neighbor_index = original_vertex.data[j];
             inverted.vertices[neighbor_index]
@@ -378,4 +434,74 @@ Graph Graph_invert(const Graph* const graph, Arena* const perm_arena,
         }
     }
     return inverted;
+}
+
+gsize_t Graph_girth(const Graph* const graph, Arena* const arena)
+{
+    const gsize_t n = graph->vertex_count;
+    if (n == 0)
+    {
+        return 0;
+    }
+
+    gsize_t* const dist = ARENA_ALLOC(arena, gsize_t, n);
+    gsize_t* const parent = ARENA_ALLOC(arena, gsize_t, n);
+    gsize_t* const queue = ARENA_ALLOC(arena, gsize_t, n);
+
+    gsize_t min_girth = 0;
+
+    for (gsize_t i = 0; i < n; ++i)
+    {
+        memset(dist, 255, sizeof(gsize_t) * n);
+        memset(parent, 255, sizeof(gsize_t) * n);
+
+        gsize_t head = 0;
+        gsize_t tail = 0;
+
+        dist[i] = 0;
+        queue[tail++] = i;
+
+        while (head < tail)
+        {
+            const gsize_t u = queue[head++];
+
+            if (min_girth != 0 && (size_t)dist[u] * 2 + 1 >= min_girth)
+            {
+                break;
+            }
+
+            const Array neighbors = graph->vertices[u];
+            for (gsize_t j = 0; j < neighbors.size; ++j)
+            {
+                const gsize_t v = neighbors.data[j];
+                if (v == u)
+                {
+                    continue;
+                }
+                if (dist[v] == 255)
+                {
+                    dist[v] = dist[u] + 1;
+                    parent[v] = u;
+                    queue[tail++] = v;
+                }
+                else if (v != parent[u])
+                {
+                    const size_t cycle_len =
+                        (size_t)dist[u] + (size_t)dist[v] + 1;
+                    if (min_girth == 0 || cycle_len < min_girth)
+                    {
+                        min_girth = (gsize_t)cycle_len;
+                    }
+                    if (min_girth == 3)
+                    {
+                        return 3;
+                    }
+                    goto next_root;
+                }
+            }
+        }
+    next_root:;
+    }
+
+    return min_girth;
 }

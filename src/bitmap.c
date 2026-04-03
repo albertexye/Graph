@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "arena.h"
 #include "bitmap.h"
@@ -65,4 +66,10 @@ BitMapLoadResult BitMap_load(Arena* const arena, FILE* const file)
     return (BitMapLoadResult)RESULT_OK(bitmap);
 error:
     return (BitMapLoadResult)RESULT_ERROR("failed to load bitmap from file");
+}
+
+void BitMap_clear(BitMap* const bitmap)
+{
+    const ssize_t actual_size = (bitmap->size + 7) / 8;
+    memset(bitmap->data, 0, actual_size);
 }

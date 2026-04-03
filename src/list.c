@@ -32,3 +32,10 @@ gsize_t List_pop(List* const list)
     assert(list->size != 0);
     return list->data[--list->size];
 }
+
+Array List_toArray(const List* const list, Arena* const arena)
+{
+    Array array = Array_new(arena, list->size);
+    memcpy(array.data, list->data, list->size * sizeof(gsize_t));
+    return array;
+}

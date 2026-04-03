@@ -10,6 +10,12 @@
 #include "result.h"
 
 RESULT_DEFINE(size_t) StrToSizeResult;
+/**
+ * @brief Converts a string to a size_t.
+ *
+ * @param str The string to convert.
+ * @return The converted size_t or an error.
+ */
 static StrToSizeResult Cli_strToSize(const char* const str)
 {
     char* end_ptr;
@@ -32,6 +38,13 @@ static StrToSizeResult Cli_strToSize(const char* const str)
 }
 
 RESULT_DEFINE(double) StrToDoubleResult;
+
+/**
+ * @brief Converts a string to a double.
+ *
+ * @param str The string to convert.
+ * @return The converted double or an error.
+ */
 static StrToDoubleResult Cli_strToDouble(const char* const str)
 {
     char* end_ptr;
@@ -48,6 +61,11 @@ static StrToDoubleResult Cli_strToDouble(const char* const str)
     return (StrToDoubleResult)RESULT_OK(value);
 }
 
+/**
+ * @brief Prints help information for a command.
+ *
+ * @param command The command to print help for.
+ */
 static void Cli_printCommandHelp(const Command* const command)
 {
     printf("%s - %s\nSyntax: %s", command->name, command->desc, command->name);
@@ -87,6 +105,16 @@ static void Cli_printCommandHelp(const Command* const command)
     }
 }
 
+/**
+ * @brief Runs a command.
+ *
+ * @param perm_arena The permanent arena.
+ * @param temp_arena The temporary arena.
+ * @param argc The number of command line arguments.
+ * @param argv The command line arguments.
+ * @param command The command to run.
+ * @return Whether the command was successful.
+ */
 static bool Cli_runCommand(Arena* const perm_arena, Arena* const temp_arena,
                            const int argc, const char* const* const argv,
                            const Command* const command)
@@ -180,6 +208,14 @@ error:
     return false;
 }
 
+/**
+ * @brief Handles the 'help' command.
+ *
+ * @param argc The number of command line arguments.
+ * @param argv The command line arguments.
+ * @param commands The available commands.
+ * @param command_count The number of available commands.
+ */
 static void Cli_help(const int argc, const char* const* const argv,
                      const Command* const commands, const size_t command_count)
 {

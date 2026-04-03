@@ -56,8 +56,29 @@ void BitMap_set(BitMap* bitmap, ssize_t index);
  */
 void BitMap_unset(BitMap* bitmap, ssize_t index);
 
+/**
+ * @brief Saves a BitMap to a file.
+ *
+ * @param bitmap The bitmap to save.
+ * @param file The file to write to.
+ * @return Whether the operation is successful.
+ */
 [[nodiscard]] Status BitMap_dump(const BitMap* bitmap, FILE* file);
 
 RESULT_DEFINE(BitMap) BitMapLoadResult;
 
+/**
+ * @brief Loads a BitMap from a file.
+ *
+ * @param arena The arena allocator.
+ * @param file The file to read from.
+ * @return The loaded BitMap or an error.
+ */
 [[nodiscard]] BitMapLoadResult BitMap_load(Arena* arena, FILE* file);
+
+/**
+ * @brief Sets all bits of a BitMap to 0.
+ *
+ * @param bitmap The bitmap to clear.
+ */
+void BitMap_clear(BitMap* bitmap);

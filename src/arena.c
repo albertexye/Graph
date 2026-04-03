@@ -5,6 +5,12 @@
 
 #include "arena.h"
 
+/**
+ * @brief Aligns the offset to 8 bytes.
+ *
+ * @param offset The original offset.
+ * @return The aligned offset.
+ */
 static size_t Arena_alignOffset(const size_t offset)
 {
     return (offset + 7) & ~(size_t)7;
