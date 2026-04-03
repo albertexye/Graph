@@ -1,8 +1,10 @@
 #pragma once
 
+#include <stdint.h>
 #include <stdio.h>
 
 #include "arena.h"
+#include "result.h"
 
 constexpr size_t COMMAND_MAX_ARGUMENT_COUNT = 16;
 
@@ -13,7 +15,7 @@ constexpr size_t COMMAND_MAX_ARGUMENT_COUNT = 16;
 typedef enum CommandArgumentType
 {
     COMMAND_ARGUMENT_TYPE_NONE,
-    COMMAND_ARGUMENT_TYPE_SIZE,
+    COMMAND_ARGUMENT_TYPE_INTEGER,
     COMMAND_ARGUMENT_TYPE_STRING,
     COMMAND_ARGUMENT_TYPE_FLOAT,
     COMMAND_ARGUMENT_TYPE_FILE_READ,
@@ -28,6 +30,7 @@ typedef struct CommandArgumentDefinition
 {
     CommandArgumentType type;
     const char* name;
+    const char* description;
 } CommandArgumentDefinition;
 
 /**
@@ -36,7 +39,7 @@ typedef struct CommandArgumentDefinition
  */
 typedef union CommandArgument
 {
-    size_t size;
+    intmax_t integer;
     const char* string;
     double float_;
     FILE* file;
@@ -48,10 +51,10 @@ typedef union CommandArgument
  * @param perm_arena The arena allocator that holds permenant data.
  * @param temp_arena The arena allocator that holds temporary data.
  * @param args The command arguments.
- * @return Whether the command is successful.
+ * @return The status of the command execution.
  */
-typedef bool (*CommandFunction)(Arena* perm_arena, Arena* temp_arena,
-                                const CommandArgument* args);
+typedef Status (*CommandFunction)(Arena* perm_arena, Arena* temp_arena,
+                                  const CommandArgument* args);
 
 /**
  * @struct Command
@@ -72,10 +75,11 @@ typedef struct Command
         .args = {__VA_ARGS__},                                                 \
     }
 
-#define COMMAND_ARG(T, name_)                                                  \
+#define COMMAND_ARG(T, name_, description_)                                    \
     (CommandArgumentDefinition)                                                \
     {                                                                          \
-        .type = COMMAND_ARGUMENT_TYPE_##T, .name = name_                       \
+        .type = COMMAND_ARGUMENT_TYPE_##T, .name = name_,                      \
+        .description = description_,                                           \
     }
 
 /**

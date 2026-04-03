@@ -42,7 +42,7 @@ static_assert(THREAD_COUNT > 0);
 /**
  * @brief Whether to show the progress.
  */
-#define SHOW_PROGRESS 0
+#define SHOW_PROGRESS 1
 /**
  * @brief Whether to save the progress.
  */
