@@ -1,4 +1,4 @@
-EXE_NAME = main
+EXE_NAME = graph
 
 CC = clang
 CFLAGS = -Wall -Wextra -std=c23
